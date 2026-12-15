@@ -6,7 +6,7 @@ import type { DiscoveredLink, DiscoveryResult, Platform } from "./types";
 
 export { searchArtists, searchReleases, isMbid, MusicBrainzError } from "./musicbrainz";
 
-const SOURCE_RANK: Record<DiscoveredLink["source"], number> = { musicbrainz: 0, odesli: 1, itunes: 2, deezer: 3 };
+const SOURCE_RANK: Record<DiscoveredLink["source"], number> = { link: 0, musicbrainz: 1, odesli: 2, itunes: 3, deezer: 4 };
 // A release has exactly one canonical link per streaming store; artists may have several profiles.
 const ONE_PER_PLATFORM = new Set<Platform>(["spotify", "apple_music", "deezer", "tidal", "amazon_music", "youtube_music"]);
 

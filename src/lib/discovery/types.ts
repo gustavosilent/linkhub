@@ -27,7 +27,7 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 };
 
 export type LinkStatus = "ok" | "dead" | "unknown" | "unchecked";
-export type DiscoverySource = "musicbrainz" | "itunes" | "deezer" | "odesli";
+export type DiscoverySource = "link" | "musicbrainz" | "itunes" | "deezer" | "odesli";
 
 export interface DiscoveredLink {
   label: string;
@@ -49,4 +49,5 @@ export interface DiscoveryResult {
   artist?: string;
   artworkUrl: string | null;
   links: DiscoveredLink[];
+  notice?: string;
 }
