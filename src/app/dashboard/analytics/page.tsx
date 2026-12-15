@@ -1,0 +1,63 @@
+import { requireUser } from "@/lib/auth";
+
+export const metadata = { title: "Analytics · LinkHub" };
+
+interface Stat { page_id: string; link_id: string; day: string; clicks: number }
+
+export default async function Analytics() {
+  const { supabase, user } = await requireUser();
+  const { data: pages } = await supabase.from("pages").select("id, title").eq("owner_id", user.id);
+  const pageIds = (pages ?? []).map((p) => p.id as string);
+  const [{ data: stats }, { data: links }] = await Promise.all([
+    supabase.rpc("click_stats", { p_days: 30 }),
+    // RLS also exposes OTHER people's published links, so scope explicitly to the caller's pages.
+    pageIds.length ? supabase.from("links").select("id, label, page_id").in("page_id", pageIds) : Promise.resolve({ data: [] }),
+  ]);
+  const rows = (stats ?? []) as Stat[];
+  const pageTitle = new Map((pages ?? []).map((p) => [p.id as string, p.title as string]));
+  const linkInfo = new Map((links ?? []).map((l) => [l.id as string, l]));
+
+  const total = rows.reduce((n, r) => n + Number(r.clicks), 0);
+  const byLink = new Map<string, number>();
+  const byDay = new Map<string, number>();
+  for (const r of rows) {
+    byLink.set(r.link_id, (byLink.get(r.link_id) ?? 0) + Number(r.clicks));
+    byDay.set(r.day, (byDay.get(r.day) ?? 0) + Number(r.clicks));
+  }
+  const top = [...byLink].sort((a, b) => b[1] - a[1]).slice(0, 20);
+  const days = [...byDay].sort((a, b) => a[0].localeCompare(b[0]));
+  const max = Math.max(1, ...days.map((d) => d[1]));
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <h1 className="text-2xl font-semibold">Analytics</h1>
+        <p className="text-sm text-zinc-500">Last 30 days · {total} clicks · no IP addresses or cookies are stored</p>
+      </div>
+      <section aria-label="Clicks per day" className="flex h-32 items-end gap-1">
+        {days.length === 0 && <p className="text-sm text-zinc-500">No clicks yet.</p>}
+        {days.map(([day, n]) => (
+          <div key={day} title={`${day}: ${n}`} className="flex-1 rounded-t bg-zinc-800 dark:bg-zinc-200" style={{ height: `${(n / max) * 100}%`, minHeight: 2 }} />
+        ))}
+      </section>
+      <section>
+        <h2 className="mb-2 text-lg font-semibold">Top links</h2>
+        <table className="w-full text-sm">
+          <thead className="text-left text-zinc-500"><tr><th className="py-1">Link</th><th>Page</th><th className="text-right">Clicks</th></tr></thead>
+          <tbody>
+            {top.map(([id, n]) => {
+              const l = linkInfo.get(id);
+              return (
+                <tr key={id} className="border-t border-zinc-200 dark:border-zinc-800">
+                  <td className="py-2">{l?.label ?? "(deleted link)"}</td>
+                  <td>{l ? pageTitle.get(l.page_id as string) ?? "" : ""}</td>
+                  <td className="text-right tabular-nums">{n}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
