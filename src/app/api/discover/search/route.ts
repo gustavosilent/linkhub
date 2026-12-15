@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { MusicBrainzError, searchArtists, searchReleases } from "@/lib/discovery";
+import { searchArtists, searchReleases } from "@/lib/discovery";
+import { platformArtistCandidates, platformReleaseCandidates } from "@/lib/discovery/cross";
 import { rateLimit } from "@/lib/ratelimit";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,12 +20,20 @@ export async function GET(request: NextRequest) {
   const parsed = query.safeParse(Object.fromEntries(request.nextUrl.searchParams));
   if (!parsed.success) return NextResponse.json({ error: "Enter at least 2 characters." }, { status: 400 });
 
-  try {
-    const results = parsed.data.type === "artist" ? await searchArtists(parsed.data.q) : await searchReleases(parsed.data.q);
-    return NextResponse.json({ results }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (e) {
-    console.error("discover/search failed", e instanceof Error ? e.message : e);
-    const status = e instanceof MusicBrainzError ? 502 : 500;
-    return NextResponse.json({ error: "Music lookup is unavailable right now. Please retry in a moment." }, { status });
+  // Cross search: platforms first (they know small/new artists), MusicBrainz in parallel. Any single source may fail.
+  const isArtist = parsed.data.type === "artist";
+  const [platform, mb] = await Promise.allSettled([
+    isArtist ? platformArtistCandidates(parsed.data.q) : platformReleaseCandidates(parsed.data.q),
+    isArtist ? searchArtists(parsed.data.q) : searchReleases(parsed.data.q),
+  ]);
+  const results = [
+    ...(platform.status === "fulfilled" ? platform.value : []),
+    ...(mb.status === "fulfilled" ? mb.value : []),
+  ];
+  if (platform.status === "rejected") console.error("discover/search platforms failed", String(platform.reason));
+  if (mb.status === "rejected") console.error("discover/search musicbrainz failed", String(mb.reason));
+  if (results.length === 0 && platform.status === "rejected" && mb.status === "rejected") {
+    return NextResponse.json({ error: "Music lookup is unavailable right now. Please retry in a moment." }, { status: 502 });
   }
+  return NextResponse.json({ results }, { headers: { "Cache-Control": "private, no-store" } });
 }

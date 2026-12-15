@@ -1,5 +1,6 @@
 import net from "node:net";
 import { PLATFORM_LABELS, type Platform } from "./types";
+import { platformKey } from "./urlkey";
 
 const MAX_URL_LENGTH = 2048;
 const TRACKING_PARAMS = new Set([
@@ -93,11 +94,24 @@ export function defaultLabel(platform: Platform, url: string): string {
   return PLATFORM_LABELS[platform];
 }
 
+/** Identity used to drop duplicates: same platform page in different spellings, or same site with/without "www". */
+export function dedupeKey(url: string): string {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const key = platformKey(url);
+    if (key) return key;
+    return `${host}${u.pathname.replace(/\/+$/, "").toLowerCase()}${u.search.toLowerCase()}`;
+  } catch {
+    return url.toLowerCase();
+  }
+}
+
 export function dedupeByUrl<T extends { url: string }>(items: T[]): T[] {
   const seen = new Set<string>();
   const out: T[] = [];
   for (const item of items) {
-    const key = item.url.toLowerCase().replace(/\/$/, "");
+    const key = dedupeKey(item.url);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(item);

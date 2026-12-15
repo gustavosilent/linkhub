@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { addLink, deleteLink, deletePage, moveLink, toggleLinkHidden, updatePage } from "../../actions";
+import { BackgroundUploader } from "@/components/BackgroundUploader";
+import { PlatformIcon } from "@/components/PlatformIcon";
+import { addLink, deleteLink, deletePage, moveLink, toggleFeatured, toggleLinkHidden, updatePage } from "../../actions";
 
 export const metadata = { title: "Edit page · LinkHub" };
 const btn = "rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
@@ -13,10 +15,10 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
   if (!z.uuid().safeParse(id).success) notFound();
   const { supabase, user } = await requireUser();
 
-  const { data: page } = await supabase.from("pages").select("id, slug, title, bio, published, parent_id").eq("id", id).eq("owner_id", user.id).maybeSingle();
+  const { data: page } = await supabase.from("pages").select("id, slug, title, bio, published, parent_id, background_url").eq("id", id).eq("owner_id", user.id).maybeSingle();
   if (!page) notFound();
   const [{ data: links }, { data: parent }, { data: releases }] = await Promise.all([
-    supabase.from("links").select("id, label, url, hidden, source").eq("page_id", id).order("position").order("created_at"),
+    supabase.from("links").select("id, label, url, hidden, source, platform, featured").eq("page_id", id).order("position").order("created_at"),
     page.parent_id ? supabase.from("pages").select("slug, title").eq("id", page.parent_id).maybeSingle() : Promise.resolve({ data: null }),
     page.parent_id ? Promise.resolve({ data: [] }) : supabase.from("pages").select("id, title, published").eq("parent_id", id).order("created_at", { ascending: false }),
   ]);
@@ -46,17 +48,25 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
       </form>
 
       <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Background image</h2>
+        <BackgroundUploader pageId={id} current={page.background_url} />
+      </section>
+
+      <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Links</h2>
+        <p className="text-sm text-zinc-500">Use <strong>Feature</strong> to highlight one link as a big button at the top of your page, for example your new single or your store.</p>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <ul className="flex flex-col gap-2">
           {(links ?? []).map((l, i, all) => (
             <li key={l.id} className="flex items-center gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+              <PlatformIcon platform={l.platform} size={32} />
               <div className={`min-w-0 flex-1 ${l.hidden ? "opacity-50" : ""}`}>
-                <p className="font-medium">{l.label} {l.hidden && <span className="text-xs text-zinc-500">(hidden)</span>}</p>
+                <p className="font-medium">{l.label} {l.featured && <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Featured</span>} {l.hidden && <span className="text-xs text-zinc-500">(hidden)</span>}</p>
                 <p className="truncate text-xs text-zinc-500">{l.url}</p>
               </div>
               <form action={moveLink.bind(null, l.id, "up")}><button className={btn} disabled={i === 0} aria-label="Move up">↑</button></form>
               <form action={moveLink.bind(null, l.id, "down")}><button className={btn} disabled={i === all.length - 1} aria-label="Move down">↓</button></form>
+              <form action={toggleFeatured.bind(null, l.id)}><button className={btn} disabled={l.hidden && !l.featured}>{l.featured ? "Unfeature" : "Feature"}</button></form>
               <form action={toggleLinkHidden.bind(null, l.id)}><button className={btn}>{l.hidden ? "Show" : "Hide"}</button></form>
               <form action={deleteLink.bind(null, l.id)}><button className={btn}>Delete</button></form>
             </li>

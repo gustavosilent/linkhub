@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
 
-export interface PublicLink { id: string; label: string; platform: string }
+export interface PublicLink { id: string; label: string; platform: string; featured: boolean }
 export interface PublicRelease { slug: string; title: string; artworkUrl: string | null }
 export interface PublicPage {
   id: string;
@@ -11,6 +11,7 @@ export interface PublicPage {
   title: string;
   bio: string | null;
   artworkUrl: string | null;
+  backgroundUrl: string | null;
   isRelease: boolean;
   links: PublicLink[];
   releases: PublicRelease[];
@@ -29,7 +30,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
   cacheTag(pageTag(rootSlug));
 
   const sb = createPublicClient();
-  const cols = "id, slug, title, bio, artwork_url";
+  const cols = "id, slug, title, bio, artwork_url, background_url";
   const { data: root, error: e1 } = await sb.from("pages").select(cols).eq("slug", rootSlug).is("parent_id", null).maybeSingle();
   if (e1) throw new Error("public page query failed");
   if (!root) return null;
@@ -42,7 +43,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
     page = child;
   }
 
-  const { data: links, error: e2 } = await sb.from("links").select("id, label, platform").eq("page_id", page.id).order("position").order("created_at");
+  const { data: links, error: e2 } = await sb.from("links").select("id, label, platform, featured").eq("page_id", page.id).order("position").order("created_at");
   if (e2) throw new Error("public links query failed");
 
   let releases: PublicRelease[] = [];
@@ -60,8 +61,9 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
     title: page.title,
     bio: page.bio,
     artworkUrl: page.artwork_url,
+    backgroundUrl: page.background_url,
     isRelease: Boolean(releaseSlug),
-    links: (links ?? []).map((l) => ({ id: l.id, label: l.label, platform: l.platform })),
+    links: (links ?? []).map((l) => ({ id: l.id, label: l.label, platform: l.platform, featured: Boolean(l.featured) })),
     releases,
   };
 }

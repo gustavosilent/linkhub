@@ -6,6 +6,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { detectPlatform, normalizeUrl } from "@/lib/discovery/normalize";
 import { PLATFORMS } from "@/lib/discovery/types";
+import { safeFetchBuffer } from "@/lib/discovery/ssrf";
+import { isImportableImageHost, MAX_IMAGE_BYTES, sniffImage, storagePathFromUrl } from "@/lib/image";
 import { pageTag } from "@/lib/public-pages";
 import { childSlugSchema, rootSlugSchema } from "@/lib/slug";
 
@@ -24,6 +26,7 @@ const createInput = z.object({
   title: z.string().trim().min(1).max(120),
   slug: z.string(),
   artworkUrl: z.string().max(500).regex(ARTWORK_RE).nullable(),
+  imageUrl: z.string().max(500).nullish(),
   links: z.array(linkInput).max(60),
 });
 
@@ -40,6 +43,26 @@ async function rootSlugOf(supabase: Awaited<ReturnType<typeof requireUser>>["sup
   if (!page.parent_id) return page.slug as string;
   const { data: parent } = await supabase.from("pages").select("slug").eq("id", page.parent_id).maybeSingle();
   return (parent?.slug as string | undefined) ?? null;
+}
+
+
+type Sb = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+/** Uploads validated image bytes to the caller's own storage folder and returns its public URL. */
+async function storeBackground(supabase: Sb, userId: string, pageId: string, bytes: Uint8Array): Promise<{ url: string } | { error: string }> {
+  if (bytes.byteLength === 0) return { error: "That file is empty." };
+  if (bytes.byteLength > MAX_IMAGE_BYTES) return { error: "Image is too large (max 4 MB)." };
+  const kind = sniffImage(bytes);
+  if (!kind) return { error: "Use a JPG, PNG or WebP image." };
+  const path = `${userId}/${pageId}-${crypto.randomUUID()}.${kind.ext}`;
+  const { error } = await supabase.storage.from("page-images").upload(path, bytes, { contentType: kind.mime, cacheControl: "31536000", upsert: false });
+  if (error) return { error: "Upload failed. Please try again." };
+  return { url: supabase.storage.from("page-images").getPublicUrl(path).data.publicUrl };
+}
+
+async function removeStoredBackground(supabase: Sb, userId: string, url: string | null | undefined) {
+  const path = storagePathFromUrl(url);
+  if (path && path.startsWith(`${userId}/`)) await supabase.storage.from("page-images").remove([path]);
 }
 
 export async function createPage(raw: unknown): Promise<Result<{ id: string }>> {
@@ -78,6 +101,16 @@ export async function createPage(raw: unknown): Promise<Result<{ id: string }>> 
     if (linkErr) {
       await supabase.from("pages").delete().eq("id", page.id); // compensate: no half-created pages
       return { ok: false, error: friendly(linkErr.message) };
+    }
+  }
+  // Best effort: pull the artist photo discovered on Deezer / Cover Art Archive in as the page background.
+  if (input.imageUrl && isImportableImageHost(input.imageUrl)) {
+    try {
+      const bytes = await safeFetchBuffer(input.imageUrl, { maxBytes: MAX_IMAGE_BYTES });
+      const stored = bytes ? await storeBackground(supabase, user.id, page.id, bytes) : null;
+      if (stored && "url" in stored) await supabase.from("pages").update({ background_url: stored.url }).eq("id", page.id);
+    } catch {
+      /* the page is still created without a background */
     }
   }
   updateTag(pageTag(rootSlug));
@@ -149,7 +182,7 @@ async function ownedLink(linkId: string) {
 export async function toggleLinkHidden(linkId: string): Promise<void> {
   const ctx = await ownedLink(linkId);
   if (!ctx) return;
-  await ctx.supabase.from("links").update({ hidden: !ctx.link.hidden }).eq("id", linkId);
+  await ctx.supabase.from("links").update(ctx.link.hidden ? { hidden: false } : { hidden: true, featured: false }).eq("id", linkId);
   updateTag(pageTag(ctx.rootSlug));
   revalidatePath(`/dashboard/pages/${ctx.link.page_id}`);
 }
@@ -175,4 +208,58 @@ export async function moveLink(linkId: string, direction: "up" | "down"): Promis
   await Promise.all(ids.map((id, position) => ctx.supabase.from("links").update({ position }).eq("id", id)));
   updateTag(pageTag(ctx.rootSlug));
   revalidatePath(`/dashboard/pages/${ctx.link.page_id}`);
+}
+
+export async function setBackground(pageId: string, formData: FormData): Promise<Result> {
+  const { supabase, user } = await requireUser();
+  if (!uuid.safeParse(pageId).success) return { ok: false, error: "Page not found." };
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "Choose an image first." };
+  if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: "Image is too large (max 4 MB)." };
+  const rootSlug = await rootSlugOf(supabase, user.id, pageId);
+  if (!rootSlug) return { ok: false, error: "Page not found." };
+
+  const stored = await storeBackground(supabase, user.id, pageId, new Uint8Array(await file.arrayBuffer()));
+  if ("error" in stored) return { ok: false, error: stored.error };
+
+  const { data: before } = await supabase.from("pages").select("background_url").eq("id", pageId).maybeSingle();
+  const { error } = await supabase.from("pages").update({ background_url: stored.url }).eq("id", pageId).eq("owner_id", user.id);
+  if (error) {
+    await removeStoredBackground(supabase, user.id, stored.url);
+    return { ok: false, error: "Could not save the image." };
+  }
+  await removeStoredBackground(supabase, user.id, before?.background_url);
+  updateTag(pageTag(rootSlug));
+  revalidatePath(`/dashboard/pages/${pageId}`);
+  return { ok: true };
+}
+
+export async function removeBackground(pageId: string): Promise<void> {
+  const { supabase, user } = await requireUser();
+  if (!uuid.safeParse(pageId).success) return;
+  const rootSlug = await rootSlugOf(supabase, user.id, pageId);
+  if (!rootSlug) return;
+  const { data: before } = await supabase.from("pages").select("background_url").eq("id", pageId).maybeSingle();
+  await supabase.from("pages").update({ background_url: null }).eq("id", pageId).eq("owner_id", user.id);
+  await removeStoredBackground(supabase, user.id, before?.background_url);
+  updateTag(pageTag(rootSlug));
+  revalidatePath(`/dashboard/pages/${pageId}`);
+}
+
+/** Highlights one link on the page (big button on top). Selecting it again removes the highlight. */
+export async function toggleFeatured(linkId: string): Promise<void> {
+  const { supabase, user } = await requireUser();
+  if (!uuid.safeParse(linkId).success) return;
+  const { data: link } = await supabase.from("links").select("id, page_id, featured, hidden").eq("id", linkId).maybeSingle();
+  if (!link) return;
+  const rootSlug = await rootSlugOf(supabase, user.id, link.page_id);
+  if (!rootSlug) return;
+  if (link.featured) {
+    await supabase.from("links").update({ featured: false }).eq("id", linkId);
+  } else if (!link.hidden) {
+    await supabase.from("links").update({ featured: false }).eq("page_id", link.page_id).eq("featured", true);
+    await supabase.from("links").update({ featured: true }).eq("id", linkId);
+  }
+  updateTag(pageTag(rootSlug));
+  revalidatePath(`/dashboard/pages/${link.page_id}`);
 }

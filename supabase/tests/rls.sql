@@ -64,6 +64,18 @@ select pg_temp.expect('A update of B page is a silent no-op', (select title from
 delete from public.pages where slug = 'bob';
 select pg_temp.expect('A delete of B page is a silent no-op', (select count(*) from public.pages where slug='bob') = 1);
 
+-- ── appearance + storage ──
+select pg_temp.fails('background_url on a foreign host rejected', $$update public.pages set background_url='https://evil.example/a.png' where slug='alice'$$);
+select pg_temp.fails('background_url javascript: rejected', $$update public.pages set background_url='javascript:alert(1)' where slug='alice'$$);
+update public.pages set background_url='https://abcdefghijklmnop.supabase.co/storage/v1/object/public/page-images/00000000-0000-0000-0000-00000000000a/bg-1.jpg' where slug='alice';
+select pg_temp.expect('valid storage background_url accepted', (select background_url is not null from public.pages where slug='alice'));
+update public.links set featured = true where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.fails('second featured link on the same page rejected', $$update public.links set featured = true where id = '20000000-0000-0000-0000-000000000002'$$);
+insert into storage.objects (bucket_id, name) values ('page-images', '00000000-0000-0000-0000-00000000000a/mine.jpg');
+select pg_temp.fails('A cannot upload into B''s folder', $$insert into storage.objects (bucket_id, name) values ('page-images', '00000000-0000-0000-0000-00000000000b/theirs.jpg')$$);
+select pg_temp.fails('A cannot upload to a root-level path', $$insert into storage.objects (bucket_id, name) values ('page-images', 'loose.jpg')$$);
+select pg_temp.fails('A cannot upload to another bucket', $$insert into storage.objects (bucket_id, name) values ('other', '00000000-0000-0000-0000-00000000000a/x.jpg')$$);
+
 -- ── owner B ──
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.expect('B reads no clicks of A', (select count(*) from public.clicks) = 0);

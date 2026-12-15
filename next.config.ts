@@ -14,7 +14,22 @@ const securityHeaders = [
   },
 ];
 
+// Next/Image may optimise only our own Supabase Storage host (page backgrounds).
+const supabaseHost = (() => {
+  try {
+    return process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : null;
+  } catch {
+    return null;
+  }
+})();
+
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: supabaseHost
+      ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/page-images/**" }]
+      : [],
+  },
+  experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ["undici"],

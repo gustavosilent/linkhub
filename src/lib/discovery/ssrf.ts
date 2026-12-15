@@ -128,3 +128,60 @@ export async function safeFetch(
   }
   throw new Error("Too many redirects");
 }
+
+/**
+ * Downloads a small public https resource into memory with the same SSRF protections as safeFetch.
+ * Aborts as soon as the body exceeds `maxBytes`. Returns null on any non-200 outcome.
+ */
+export async function safeFetchBuffer(
+  rawUrl: string,
+  opts: { maxBytes: number; timeoutMs?: number; maxRedirects?: number },
+): Promise<Uint8Array | null> {
+  const { maxBytes, timeoutMs = 10000, maxRedirects = 3 } = opts;
+  const start = normalizeUrl(rawUrl);
+  if (!start) return null;
+  let current: string = start;
+  const signal = AbortSignal.timeout(timeoutMs);
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const res = await undiciFetch(current, {
+      method: "GET", redirect: "manual", signal, dispatcher: agent,
+      headers: { "user-agent": "Mozilla/5.0 (compatible; LinkHubImageImport/0.1)", accept: "image/*" },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      void res.body?.cancel().catch(() => {});
+      const loc = res.headers.get("location");
+      const next: string | null = loc ? normalizeUrl(new URL(loc, current).toString()) : null;
+      if (!next) return null;
+      current = next;
+      continue;
+    }
+    if (res.status !== 200 || !res.body) {
+      void res.body?.cancel().catch(() => {});
+      return null;
+    }
+    const declared = Number(res.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      void res.body.cancel().catch(() => {});
+      return null;
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        void reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { out.set(c, off); off += c.byteLength; }
+    return out;
+  }
+  return null;
+}

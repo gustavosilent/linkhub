@@ -34,7 +34,7 @@ Set in `.env.local` for development and in Vercel → Settings → Environment V
 ## Setup
 
 1. Create a Supabase project. In **SQL editor** run `supabase/migrations/0001_init.sql` (or `supabase db push`).
-2. Supabase → Authentication → URL Configuration: set Site URL to `NEXT_PUBLIC_SITE_URL` and add `<SITE_URL>/auth/callback` to Redirect URLs (also your Vercel preview domain if you want sign-in on previews).
+2. Supabase → Authentication → URL Configuration: set Site URL to `NEXT_PUBLIC_SITE_URL` and add `<SITE_URL>/auth/complete` to Redirect URLs (also your Vercel preview domain if you want sign-in on previews). Migrations `0002`/`0003` add page backgrounds (Storage bucket `page-images`) and featured links.
 3. `npm ci && npm run dev`.
 
 Scripts: `npm run lint | typecheck | test | build`.
@@ -53,7 +53,8 @@ Push to GitHub, import the repo in Vercel, add the environment variables above, 
 - Clicks store: timestamp, country (from the Vercel header), referrer *host*, coarse device class. Bots and prefetches are skipped.
 - Rate limiting is in-memory per serverless instance (best effort). Replace with a shared store if abuse appears.
 - CSP currently sets only the nonce-free directives (`frame-ancestors`, `base-uri`, `form-action`, `object-src`); a script-src policy needs per-request nonces.
-- Sign-in is email magic link only; open the link in the same browser that requested it (PKCE).
+- Sign-in is by emailed magic link. It uses Supabase's implicit flow on purpose, so the link works on any device or browser (e.g. a phone's mail app). The session travels in the URL fragment to `/auth/complete`, which stores it in cookies. One-time, expires quickly.
+- Typing a code instead of clicking needs a custom email template (`supabase/templates/`), which Supabase only allows on a paid plan or with custom SMTP. Once available: push the templates, set `NEXT_PUBLIC_EMAIL_CODE_LOGIN=1`.
 
 ## Known limits (v1)
 

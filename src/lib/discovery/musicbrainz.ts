@@ -108,6 +108,8 @@ export async function searchArtists(query: string): Promise<Candidate[]> {
   return data.artists
     .filter((a) => isMbid(a.id))
     .map((a) => ({
+      key: `mb:${a.id}`,
+      source: "musicbrainz" as const,
       mbid: a.id,
       name: a.name,
       detail: [a.type, a.country, a.disambiguation].filter(Boolean).join(" · "),
@@ -135,6 +137,8 @@ export async function searchReleases(query: string): Promise<Candidate[]> {
   return data["release-groups"]
     .filter((r) => isMbid(r.id))
     .map((r) => ({
+      key: `mb:${r.id}`,
+      source: "musicbrainz" as const,
       mbid: r.id,
       name: r.title,
       detail: [

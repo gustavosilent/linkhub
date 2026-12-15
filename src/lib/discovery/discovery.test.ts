@@ -82,3 +82,26 @@ describe("mergeLinks", () => {
     expect(merged).toHaveLength(2);
   });
 });
+
+describe("mergeLinks de-duplication across spellings", () => {
+  it("drops the same Deezer artist (language prefix), Apple artist (itunes vs music) and www/non-www sites", () => {
+    const merged = mergeLinks(
+      [
+        L("deezer", "https://www.deezer.com/artist/399", "musicbrainz"),
+        L("deezer", "https://www.deezer.com/en/artist/399", "link"),
+        L("apple_music", "https://itunes.apple.com/us/artist/id657515", "musicbrainz"),
+        L("apple_music", "https://music.apple.com/gb/artist/657515", "musicbrainz"),
+        L("website", "https://radiohead.com", "musicbrainz"),
+        L("website", "https://www.radiohead.com", "musicbrainz"),
+        L("deezer", "https://www.deezer.com/artist/323887691", "musicbrainz"),
+      ],
+      false,
+    );
+    expect(merged.map((l) => l.url)).toEqual([
+      "https://www.deezer.com/en/artist/399",
+      "https://itunes.apple.com/us/artist/id657515",
+      "https://radiohead.com",
+      "https://www.deezer.com/artist/323887691",
+    ]);
+  });
+});

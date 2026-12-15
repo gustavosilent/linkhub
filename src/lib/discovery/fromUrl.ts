@@ -1,52 +1,15 @@
 import { z } from "zod";
-import { defaultLabel, detectPlatform, normalizeUrl } from "./normalize";
+import { defaultLabel, detectPlatform } from "./normalize";
 import { findApple, findDeezer, matchKey } from "./providers";
 import { getArtist, searchArtists } from "./musicbrainz";
 import { mergeLinks } from "./index";
 import { verifyLinks } from "./verify";
+import { parseMusicUrl, urlKey, type ParsedMusicUrl, type UrlKind } from "./urlkey";
+import { findSameArtist, type PlatformArtist } from "./cross";
 import type { DiscoveredLink, DiscoveryResult, Platform } from "./types";
 
-export type UrlKind = "artist" | "release";
-export interface ParsedMusicUrl {
-  platform: "spotify" | "deezer" | "apple_music" | "soundcloud";
-  kind: UrlKind | "unknown";
-  id: string; // platform id, or the profile/path slug for SoundCloud
-  url: string; // normalized
-}
-
-const SPOTIFY_RE = /^\/(?:intl-[a-z-]+\/)?(artist|album)\/([A-Za-z0-9]{10,30})\/?$/;
-const DEEZER_RE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(artist|album)\/(\d{1,15})\/?$/;
-const APPLE_RE = /^\/[a-z]{2}\/(artist|album)\/(?:[^/]+\/)?(?:id)?(\d{1,15})\/?$/;
-const SOUNDCLOUD_RE = /^\/([A-Za-z0-9_-]{1,60})(?:\/(sets\/[^/]+|[^/]+))?\/?$/;
-
-/** Only recognised public music URLs are accepted; anything else returns null. The pasted URL itself is never fetched. */
-export function parseMusicUrl(raw: string): ParsedMusicUrl | null {
-  const url = normalizeUrl(raw);
-  if (!url) return null;
-  const u = new URL(url);
-  const host = u.hostname.replace(/^www\./, "");
-  let m: RegExpMatchArray | null;
-
-  if (host === "open.spotify.com" && (m = u.pathname.match(SPOTIFY_RE))) {
-    return { platform: "spotify", kind: m[1] === "artist" ? "artist" : "release", id: m[2], url };
-  }
-  if (host === "deezer.com" && (m = u.pathname.match(DEEZER_RE))) {
-    return { platform: "deezer", kind: m[1] === "artist" ? "artist" : "release", id: m[2], url };
-  }
-  if ((host === "music.apple.com" || host === "itunes.apple.com") && (m = u.pathname.match(APPLE_RE))) {
-    return { platform: "apple_music", kind: m[1] === "artist" ? "artist" : "release", id: m[2], url };
-  }
-  if (host === "soundcloud.com" && (m = u.pathname.match(SOUNDCLOUD_RE)) && !["discover", "stream", "you", "upload"].includes(m[1])) {
-    return { platform: "soundcloud", kind: m[2] ? "release" : "artist", id: m[1].toLowerCase(), url };
-  }
-  return null;
-}
-
-/** Stable identity of a link so different URL spellings of the same page compare equal. */
-export function urlKey(raw: string): string | null {
-  const p = parseMusicUrl(raw);
-  return p ? `${p.platform}:${p.kind === "unknown" ? "" : p.kind}:${p.id}` : null;
-}
+export type { UrlKind, ParsedMusicUrl } from "./urlkey";
+export { parseMusicUrl, urlKey } from "./urlkey";
 
 const json = async (url: string) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(7000), cache: "no-store", headers: { accept: "application/json" } });
@@ -54,11 +17,11 @@ const json = async (url: string) => {
   return res.json() as Promise<unknown>;
 };
 
-interface Resolved { name: string; artist?: string }
+interface Resolved { name: string; artist?: string; image?: string }
 
 const spotifySchema = z.object({ title: z.string().min(1) });
-const deezerArtist = z.object({ name: z.string().min(1) });
-const deezerAlbum = z.object({ title: z.string().min(1), artist: z.object({ name: z.string() }).optional() });
+const deezerArtist = z.object({ name: z.string().min(1), picture_xl: z.string().optional() });
+const deezerAlbum = z.object({ title: z.string().min(1), cover_xl: z.string().optional(), artist: z.object({ name: z.string() }).optional() });
 const itunesLookup = z.object({
   results: z.array(z.object({ artistName: z.string().optional(), collectionName: z.string().optional(), wrapperType: z.string().optional() })),
 });
@@ -71,9 +34,12 @@ async function resolveName(p: ParsedMusicUrl): Promise<Resolved> {
       return { name: d.title };
     }
     case "deezer": {
-      if (p.kind === "artist") return { name: deezerArtist.parse(await json(`https://api.deezer.com/artist/${p.id}`)).name };
+      if (p.kind === "artist") {
+        const d = deezerArtist.parse(await json(`https://api.deezer.com/artist/${p.id}`));
+        return { name: d.name, image: d.picture_xl };
+      }
       const d = deezerAlbum.parse(await json(`https://api.deezer.com/album/${p.id}`));
-      return { name: d.title, artist: d.artist?.name };
+      return { name: d.title, artist: d.artist?.name, image: d.cover_xl };
     }
     case "apple_music": {
       const d = itunesLookup.parse(await json(`https://itunes.apple.com/lookup?id=${p.id}`));
@@ -118,19 +84,31 @@ export async function discoverFromUrl(raw: string, expected: UrlKind): Promise<D
     // Trust a MusicBrainz profile ONLY if it already lists the pasted URL, so same-named artists cannot leak in.
     const key = urlKey(parsed.url);
     try {
-      const candidates = (await searchArtists(resolved.name)).filter((c) => matchKey(c.name) === matchKey(resolved.name)).slice(0, 4);
+      const candidates = (await searchArtists(resolved.name)).filter((c) => c.mbid && matchKey(c.name) === matchKey(resolved.name)).slice(0, 4);
       for (const c of candidates) {
-        const artist = await getArtist(c.mbid);
+        const artist = await getArtist(c.mbid as string);
         if (artist.links.some((l) => urlKey(l.url) === key)) {
           found.push(...artist.links);
-          mbid = c.mbid;
+          mbid = c.mbid as string;
           break;
         }
       }
     } catch {
       /* MusicBrainz is best-effort here; the pasted link alone is still valid */
     }
-    if (!mbid) notice = "No other public profiles are linked to this one yet, so only your link was added. Add the rest by hand after creating the page.";
+    // Cross-platform: find the same artist on Deezer / Apple Music (verified by shared album titles when possible).
+    const have = new Set(found.map((l) => l.platform));
+    const wanted = (["deezer", "apple_music"] as const).filter((pl) => !have.has(pl));
+    if (wanted.length) {
+      const known = parsed.platform === "deezer" || parsed.platform === "apple_music"
+        ? { platform: parsed.platform as PlatformArtist["platform"], id: parsed.id } : undefined;
+      found.push(...(await findSameArtist(resolved.name, wanted, known)));
+    }
+    if (found.some((l) => l.confidence === "suggested")) {
+      notice = "Links marked 'suggested' were matched by name only. Tick them only if they really are you.";
+    } else if (!mbid && found.length === 1) {
+      notice = "No other public profiles were found for this link. Add the rest by hand after creating the page.";
+    }
   } else if (resolved.artist) {
     const extras = await Promise.allSettled([findApple(resolved.artist, resolved.name), findDeezer(resolved.artist, resolved.name)]);
     found.push(...extras.flatMap((r) => (r.status === "fulfilled" ? r.value : [])));
@@ -139,5 +117,5 @@ export async function discoverFromUrl(raw: string, expected: UrlKind): Promise<D
   }
 
   const links = await verifyLinks(mergeLinks(found, expected === "release"));
-  return { title: resolved.name, artist: resolved.artist, artworkUrl: null, links, mbid, notice };
+  return { title: resolved.name, artist: resolved.artist, artworkUrl: null, imageUrl: resolved.image ?? null, links, mbid, notice };
 }

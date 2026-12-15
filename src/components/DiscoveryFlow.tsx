@@ -10,6 +10,7 @@ type Kind = "artist" | "release";
 type Mode = "name" | "link";
 interface Row extends DiscoveredLink { selected: boolean }
 
+const SOURCE_NAME: Record<Candidate["source"], string> = { musicbrainz: "MusicBrainz", deezer: "Deezer", apple_music: "Apple Music" };
 const STATUS_TEXT: Record<DiscoveredLink["status"], string> = {
   ok: "reachable", dead: "link appears broken", unknown: "could not verify", unchecked: "not checked",
 };
@@ -46,15 +47,15 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
   async function choose(c: Candidate) {
     setError(null); setBusy("links"); setPicked(c);
     try {
-      const res = await fetch("/api/discover/links", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, mbid: c.mbid }),
-      });
+      const res = c.url
+        ? await fetch("/api/discover/from-url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, url: c.url }) })
+        : await fetch("/api/discover/links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, mbid: c.mbid }) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Could not fetch links");
       const r = json as DiscoveryResult;
-      setMbid(c.mbid);
+      setMbid(c.mbid ?? (json as { mbid?: string | null }).mbid ?? null);
       setResult(r);
-      setRows(r.links.map((l) => ({ ...l, selected: l.status !== "dead" })));
+      setRows(r.links.map((l) => ({ ...l, selected: l.status !== "dead" && l.confidence !== "suggested" })));
       setTitle(r.title);
       setSlug(slugify(r.title));
     } catch (err) {
@@ -66,7 +67,7 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
   function show(r: DiscoveryResult, id: string | null) {
     setMbid(id);
     setResult(r);
-    setRows(r.links.map((l) => ({ ...l, selected: l.status !== "dead" })));
+    setRows(r.links.map((l) => ({ ...l, selected: l.status !== "dead" && l.confidence !== "suggested" })));
     setTitle(r.title);
     setSlug(slugify(r.title));
   }
@@ -96,7 +97,7 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
     setError(null);
     startTransition(async () => {
       const res = await createPage({
-        parentId, mbid, title, slug, artworkUrl: result.artworkUrl,
+        parentId, mbid, title, slug, artworkUrl: result.artworkUrl, imageUrl: result.imageUrl ?? null,
         links: rows.filter((r) => r.selected).map(({ label, url, platform }) => ({
           label, url, platform, source: "discovered" as const,
         })),
@@ -152,12 +153,13 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
         candidates.length === 0 ? <p className="text-sm text-zinc-500">No matches. Small or new artists are often missing from public databases. Try the <button type="button" className="underline" onClick={() => setMode("link")}>Paste a link</button> tab, or <button type="button" className="underline" onClick={startBlank}>start from scratch</button>.</p> : (
           <ul className="flex flex-col gap-2">
             {candidates.map((c) => (
-              <li key={c.mbid}>
+              <li key={c.key}>
                 <button onClick={() => choose(c)} disabled={busy !== null}
                   className="w-full rounded-xl border border-zinc-200 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
                   <span className="font-medium">{c.name}</span>
+                  <span className="ml-2 rounded-full bg-zinc-200 px-2 py-0.5 text-[11px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{SOURCE_NAME[c.source]}</span>
                   {c.detail && <span className="ml-2 text-sm text-zinc-500">{c.detail}</span>}
-                  {busy === "links" && picked?.mbid === c.mbid && <span className="ml-2 text-sm">Finding links… this can take up to a minute</span>}
+                  {busy === "links" && picked?.key === c.key && <span className="ml-2 text-sm">Finding links… this can take up to a minute</span>}
                 </button>
               </li>
             ))}
@@ -194,7 +196,7 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
                     <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-zinc-500 hover:underline">{r.url}</a>
                   </div>
                   <span className={`shrink-0 text-xs ${r.status === "dead" ? "text-red-600" : "text-zinc-500"}`}>
-                    {r.source} · {STATUS_TEXT[r.status]}
+                    {r.confidence === "suggested" ? "suggested: confirm it's you · " : r.confidence === "verified" ? "verified · " : ""}{r.source} · {STATUS_TEXT[r.status]}
                   </span>
                 </li>
               ))}
