@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { SubmitButton } from "@/components/SubmitButton";
 import { signInWithEmail, verifyEmailCode } from "./actions";
 
 export const metadata = { title: "Sign in · LinkHub" };
@@ -22,14 +23,14 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
         <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
           {CODE_LOGIN
             ? "We emailed you a sign-in link and a code. Open the link on any device, or type the code below."
-            : "We emailed you a sign-in link. Open it on any device, including your phone. It works once and expires soon."}
+            : "We emailed you a sign-in link. Open it on any device, including your phone. It works once and expires soon. Did not get it? Check spam, then wait a minute before requesting another."}
         </p>
         {CODE_LOGIN && <form action={verifyEmailCode} className="flex flex-col gap-3">
           <input type="hidden" name="next" value={next} />
           <label className="text-sm font-medium" htmlFor="code">Code from the email</label>
           <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} required className={`${input} tracking-widest`} />
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <button className={primary}>Sign in</button>
+          <SubmitButton className={primary} pendingText="Checking…">Sign in</SubmitButton>
         </form>}
         {!CODE_LOGIN && error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <Link href="/login" className="text-sm text-zinc-500 underline">Use a different email or send a new link</Link>
@@ -42,7 +43,7 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
       <label className="text-sm font-medium" htmlFor="email">Email</label>
       <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" className={input} />
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <button className={primary}>Email me a link</button>
+      <SubmitButton className={primary} pendingText="Sending…">Email me a link</SubmitButton>
     </form>
   );
 }

@@ -7,6 +7,7 @@ import { safeNext } from "@/lib/auth";
 import { siteUrl } from "@/lib/env";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { describeSignInError, logSafe } from "@/lib/auth-errors";
 import { createClient } from "@/lib/supabase/server";
 
 const EMAIL_COOKIE = "linkhub_login_email";
@@ -28,7 +29,10 @@ export async function signInWithEmail(formData: FormData) {
     email: parsed.data.email,
     options: { emailRedirectTo: `${siteUrl()}/auth/complete` },
   });
-  if (error) redirect("/login?error=" + encodeURIComponent("Could not send the email. Try again shortly."));
+  if (error) {
+    console.error("signInWithOtp failed", logSafe(error));
+    redirect("/login?error=" + encodeURIComponent(describeSignInError(error)));
+  }
 
   // Remember the address (httpOnly, 10 min) so the code form can verify without putting the email in the URL.
   (await cookies()).set(EMAIL_COOKIE, parsed.data.email, {
