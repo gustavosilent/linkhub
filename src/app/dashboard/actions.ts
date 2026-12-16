@@ -49,7 +49,7 @@ async function rootSlugOf(supabase: Awaited<ReturnType<typeof requireUser>>["sup
 type Sb = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
 /** Uploads validated image bytes to the caller's own storage folder and returns its public URL. */
-async function storeBackground(supabase: Sb, userId: string, pageId: string, bytes: Uint8Array): Promise<{ url: string } | { error: string }> {
+async function storeImage(supabase: Sb, userId: string, pageId: string, bytes: Uint8Array): Promise<{ url: string } | { error: string }> {
   if (bytes.byteLength === 0) return { error: "That file is empty." };
   if (bytes.byteLength > MAX_IMAGE_BYTES) return { error: "Image is too large (max 4 MB)." };
   const kind = sniffImage(bytes);
@@ -60,7 +60,7 @@ async function storeBackground(supabase: Sb, userId: string, pageId: string, byt
   return { url: supabase.storage.from("page-images").getPublicUrl(path).data.publicUrl };
 }
 
-async function removeStoredBackground(supabase: Sb, userId: string, url: string | null | undefined) {
+async function removeStoredImage(supabase: Sb, userId: string, url: string | null | undefined) {
   const path = storagePathFromUrl(url);
   if (path && path.startsWith(`${userId}/`)) await supabase.storage.from("page-images").remove([path]);
 }
@@ -107,7 +107,7 @@ export async function createPage(raw: unknown): Promise<Result<{ id: string }>> 
   if (input.imageUrl && isImportableImageHost(input.imageUrl)) {
     try {
       const bytes = await safeFetchBuffer(input.imageUrl, { maxBytes: MAX_IMAGE_BYTES });
-      const stored = bytes ? await storeBackground(supabase, user.id, page.id, bytes) : null;
+      const stored = bytes ? await storeImage(supabase, user.id, page.id, bytes) : null;
       if (stored && "url" in stored) await supabase.from("pages").update({ background_url: stored.url }).eq("id", page.id);
     } catch {
       /* the page is still created without a background */
@@ -150,19 +150,23 @@ export async function deletePage(pageId: string): Promise<void> {
   redirect("/dashboard");
 }
 
-const manualLink = z.object({ label: z.string().trim().min(1).max(80), url: z.string().max(2048) });
+const manualLink = z.object({
+  label: z.string().trim().min(1).max(80),
+  url: z.string().max(2048),
+  platform: z.enum(PLATFORMS).or(z.literal("auto")).default("auto"),
+});
 
 export async function addLink(pageId: string, formData: FormData): Promise<void> {
   const { supabase, user } = await requireUser();
   if (!uuid.safeParse(pageId).success) return;
-  const parsed = manualLink.safeParse({ label: formData.get("label"), url: formData.get("url") });
+  const parsed = manualLink.safeParse({ label: formData.get("label"), url: formData.get("url"), platform: formData.get("platform") || "auto" });
   const url = parsed.success ? normalizeUrl(parsed.data.url) : null;
   if (!parsed.success || !url) redirect(`/dashboard/pages/${pageId}?error=${encodeURIComponent("Enter a valid https:// link and a label.")}`);
   const rootSlug = await rootSlugOf(supabase, user.id, pageId);
   if (!rootSlug) return;
   const { count } = await supabase.from("links").select("id", { count: "exact", head: true }).eq("page_id", pageId);
   const { error } = await supabase.from("links").insert({
-    page_id: pageId, label: parsed.data.label, url, platform: detectPlatform(url), source: "manual", position: count ?? 0,
+    page_id: pageId, label: parsed.data.label, url, platform: parsed.data.platform === "auto" ? detectPlatform(url) : parsed.data.platform, source: "manual", position: count ?? 0,
   });
   if (error) redirect(`/dashboard/pages/${pageId}?error=${encodeURIComponent(friendly(error.message))}`);
   updateTag(pageTag(rootSlug));
@@ -219,16 +223,16 @@ export async function setBackground(pageId: string, formData: FormData): Promise
   const rootSlug = await rootSlugOf(supabase, user.id, pageId);
   if (!rootSlug) return { ok: false, error: "Page not found." };
 
-  const stored = await storeBackground(supabase, user.id, pageId, new Uint8Array(await file.arrayBuffer()));
+  const stored = await storeImage(supabase, user.id, pageId, new Uint8Array(await file.arrayBuffer()));
   if ("error" in stored) return { ok: false, error: stored.error };
 
   const { data: before } = await supabase.from("pages").select("background_url").eq("id", pageId).maybeSingle();
   const { error } = await supabase.from("pages").update({ background_url: stored.url }).eq("id", pageId).eq("owner_id", user.id);
   if (error) {
-    await removeStoredBackground(supabase, user.id, stored.url);
+    await removeStoredImage(supabase, user.id, stored.url);
     return { ok: false, error: "Could not save the image." };
   }
-  await removeStoredBackground(supabase, user.id, before?.background_url);
+  await removeStoredImage(supabase, user.id, before?.background_url);
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
   return { ok: true };
@@ -241,7 +245,43 @@ export async function removeBackground(pageId: string): Promise<void> {
   if (!rootSlug) return;
   const { data: before } = await supabase.from("pages").select("background_url").eq("id", pageId).maybeSingle();
   await supabase.from("pages").update({ background_url: null }).eq("id", pageId).eq("owner_id", user.id);
-  await removeStoredBackground(supabase, user.id, before?.background_url);
+  await removeStoredImage(supabase, user.id, before?.background_url);
+  updateTag(pageTag(rootSlug));
+  revalidatePath(`/dashboard/pages/${pageId}`);
+}
+
+export async function setProfileImage(pageId: string, formData: FormData): Promise<Result> {
+  const { supabase, user } = await requireUser();
+  if (!uuid.safeParse(pageId).success) return { ok: false, error: "Page not found." };
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "Choose an image first." };
+  if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: "Image is too large (max 4 MB)." };
+  const rootSlug = await rootSlugOf(supabase, user.id, pageId);
+  if (!rootSlug) return { ok: false, error: "Page not found." };
+
+  const stored = await storeImage(supabase, user.id, pageId, new Uint8Array(await file.arrayBuffer()));
+  if ("error" in stored) return { ok: false, error: stored.error };
+
+  const { data: before } = await supabase.from("pages").select("profile_url").eq("id", pageId).maybeSingle();
+  const { error } = await supabase.from("pages").update({ profile_url: stored.url }).eq("id", pageId).eq("owner_id", user.id);
+  if (error) {
+    await removeStoredImage(supabase, user.id, stored.url);
+    return { ok: false, error: "Could not save the image." };
+  }
+  await removeStoredImage(supabase, user.id, before?.profile_url);
+  updateTag(pageTag(rootSlug));
+  revalidatePath(`/dashboard/pages/${pageId}`);
+  return { ok: true };
+}
+
+export async function removeProfileImage(pageId: string): Promise<void> {
+  const { supabase, user } = await requireUser();
+  if (!uuid.safeParse(pageId).success) return;
+  const rootSlug = await rootSlugOf(supabase, user.id, pageId);
+  if (!rootSlug) return;
+  const { data: before } = await supabase.from("pages").select("profile_url").eq("id", pageId).maybeSingle();
+  await supabase.from("pages").update({ profile_url: null }).eq("id", pageId).eq("owner_id", user.id);
+  await removeStoredImage(supabase, user.id, before?.profile_url);
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
 }

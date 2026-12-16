@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { PlatformIcon, isSocial } from "@/components/PlatformIcon";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import { PLATFORM_LABELS, type Platform } from "@/lib/discovery/types";
 import type { PublicLink, PublicPage } from "@/lib/public-pages";
 
@@ -40,8 +40,6 @@ function LinkAnchor({ l, children, className }: { l: PublicLink; children: React
 export function PublicPageView({ page }: { page: PublicPage }) {
   const featured = page.links.find((l) => l.featured) ?? null;
   const rest = page.links.filter((l) => l !== featured);
-  const music = rest.filter((l) => !isSocial(l.platform));
-  const social = rest.filter((l) => isSocial(l.platform));
 
   return (
     <div className="relative isolate flex min-h-dvh flex-1 flex-col text-white">
@@ -49,7 +47,11 @@ export function PublicPageView({ page }: { page: PublicPage }) {
       <div className="fixed inset-0 -z-10 bg-gradient-to-b from-black/15 via-black/45 to-black/85" aria-hidden="true" />
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center gap-6 px-5 pb-10 pt-16 text-center sm:pt-24">
-        {page.artworkUrl && (
+        {page.profileUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- own storage URL (plain http in local dev), served as-is
+          <img src={page.profileUrl} alt={`${page.title} profile picture`} width={208} height={208}
+            className="size-44 rounded-2xl object-cover shadow-2xl ring-1 ring-white/30 sm:size-52" />
+        ) : page.artworkUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- restricted host, see above
           <img src={page.artworkUrl} alt={`${page.title} cover art`} width={200} height={200} referrerPolicy="no-referrer"
             className="size-44 rounded-2xl object-cover shadow-2xl ring-1 ring-white/30 sm:size-52" />
@@ -72,27 +74,14 @@ export function PublicPageView({ page }: { page: PublicPage }) {
           </LinkAnchor>
         )}
 
-        {music.length > 0 && (
+        {rest.length > 0 && (
           <ul className="flex w-full flex-col gap-3">
-            {music.map((l) => (
+            {rest.map((l) => (
               <li key={l.id}>
                 <LinkAnchor l={l} className={`flex w-full items-center gap-3 rounded-2xl p-2 pr-4 text-left font-medium ${glass}`}>
                   <PlatformIcon platform={l.platform} size={40} />
                   <span className="min-w-0 flex-1 truncate">{l.label}</span>
                   <span aria-hidden="true" className="text-white/60">›</span>
-                </LinkAnchor>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {social.length > 0 && (
-          <ul className="flex flex-wrap items-center justify-center gap-3" aria-label="Social links">
-            {social.map((l) => (
-              <li key={l.id}>
-                <LinkAnchor l={l} className={`flex size-12 items-center justify-center rounded-full ${glass}`}>
-                  <span className="sr-only">{l.label}</span>
-                  <PlatformIcon platform={l.platform} size={48} chip={false} />
                 </LinkAnchor>
               </li>
             ))}

@@ -38,6 +38,8 @@ describe("detectPlatform", () => {
     ["https://artist.bandcamp.com", "bandcamp"],
     ["https://music.amazon.co.uk/artists/1", "amazon_music"],
     ["https://twitter.com/a", "x"],
+    ["https://www.elasticstage.com/shop/some-vinyl", "elastic_stage"],
+    ["https://notelasticstage.com/a", "other"],
     ["https://evilspotify.com/a", "other"],
     ["https://spotify.com.evil.io/a", "other"],
   ])("%s → %s", (u, p) => expect(detectPlatform(u)).toBe(p));
