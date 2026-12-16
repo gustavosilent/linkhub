@@ -12,6 +12,7 @@ export interface PublicPage {
   bio: string | null;
   artworkUrl: string | null;
   backgroundUrl: string | null;
+  profileUrl: string | null;
   isRelease: boolean;
   links: PublicLink[];
   releases: PublicRelease[];
@@ -30,7 +31,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
   cacheTag(pageTag(rootSlug));
 
   const sb = createPublicClient();
-  const cols = "id, slug, title, bio, artwork_url, background_url";
+  const cols = "id, slug, title, bio, artwork_url, background_url, profile_url";
   const { data: root, error: e1 } = await sb.from("pages").select(cols).eq("slug", rootSlug).is("parent_id", null).maybeSingle();
   if (e1) throw new Error("public page query failed");
   if (!root) return null;
@@ -62,6 +63,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
     bio: page.bio,
     artworkUrl: page.artwork_url,
     backgroundUrl: page.background_url,
+    profileUrl: page.profile_url,
     isRelease: Boolean(releaseSlug),
     links: (links ?? []).map((l) => ({ id: l.id, label: l.label, platform: l.platform, featured: Boolean(l.featured) })),
     releases,

@@ -1,7 +1,7 @@
 export const PLATFORMS = [
   "spotify", "apple_music", "youtube", "youtube_music", "bandcamp", "soundcloud", "deezer",
   "tidal", "amazon_music", "beatport", "instagram", "facebook", "tiktok", "x", "threads",
-  "patreon", "website", "other",
+  "patreon", "elastic_stage", "website", "other",
 ] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
@@ -22,6 +22,7 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
   x: "X",
   threads: "Threads",
   patreon: "Patreon",
+  elastic_stage: "Elastic Stage",
   website: "Website",
   other: "Link",
 };
