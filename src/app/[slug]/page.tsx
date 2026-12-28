@@ -13,9 +13,9 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
   const page = await getPublicPage(slug.toLowerCase(), null);
   if (!page) return { title: "Not found", robots: { index: false } };
   return {
-    title: `${page.title}: all links`,
-    description: page.bio ?? `Listen to ${page.title} everywhere.`,
-    openGraph: { title: page.title, description: page.bio ?? undefined, images: page.artworkUrl ? [page.artworkUrl] : undefined },
+    title: `${page.title} — LinkHub`,
+    description: page.bio ?? `${page.title} — links, projects and profiles on LinkHub.`,
+    openGraph: { title: page.title, description: page.bio ?? undefined, images: page.profileUrl || page.artworkUrl ? [page.profileUrl ?? page.artworkUrl!] : undefined },
   };
 }
 

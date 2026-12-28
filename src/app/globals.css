@@ -1,20 +1,101 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --surface-muted: #f3efe8;
+  --border: #e5ddd2;
+  --border-strong: #d3c8b9;
+  --ink: #171412;
+  --ink-muted: #665e55;
+  --accent: #e04f2f;
+  --accent-hover: #c63e20;
+  --accent-soft: #fcece8;
+  --accent-ink: #a32f16;
+  --teal: #0f766e;
+  --teal-soft: #e6f4f1;
+  --amber: #d97706;
+  --amber-soft: #fef3c7;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11100e;
+    --surface: #1a1816;
+    --surface-muted: #24211d;
+    --border: #2f2a25;
+    --border-strong: #423b34;
+    --ink: #f7f3ed;
+    --ink-muted: #a49b90;
+    --accent: #f06444;
+    --accent-hover: #ff785a;
+    --accent-soft: #361b15;
+    --accent-ink: #ff9f89;
+    --teal: #2dd4bf;
+    --teal-soft: #132f2c;
+    --amber: #f59e0b;
+    --amber-soft: #33240c;
+    --danger: #f87171;
+    --danger-soft: #3b1717;
+  }
 }
 
 @layer components {
-  .btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:cursor-default disabled:opacity-50; }
-  .btn-primary { @apply bg-violet-600 text-white shadow-sm hover:bg-violet-700; }
-  .btn-secondary { @apply border border-zinc-200 bg-white text-zinc-800 hover:border-violet-300 hover:bg-violet-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-violet-500 dark:hover:bg-zinc-800; }
-  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
-  .icon-btn { @apply inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-zinc-500 transition hover:bg-violet-50 hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-600 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-zinc-800 dark:hover:text-violet-300; }
-  .input { @apply w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-normal outline-none transition focus:border-violet-500 focus:ring-3 focus:ring-violet-500/20 dark:border-zinc-700 dark:bg-zinc-900; }
-  .label { @apply flex flex-col gap-1.5 text-sm font-medium; }
-  .card { @apply rounded-2xl border border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900; }
-  .muted { @apply text-sm text-zinc-500 dark:text-zinc-400; }
-  .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .heading {
+    @apply font-display tracking-tight text-[var(--ink)];
+  }
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .btn-primary {
+    @apply bg-[var(--accent)] text-white shadow-sm shadow-[var(--accent)]/20 hover:bg-[var(--accent-hover)] hover:shadow-md hover:shadow-[var(--accent)]/25;
+  }
+  .btn-secondary {
+    @apply border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] shadow-xs hover:border-[var(--border-strong)] hover:bg-[var(--surface-muted)];
+  }
+  .btn-ghost {
+    @apply bg-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)];
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white shadow-xs hover:bg-red-700;
+  }
+  .icon-btn {
+    @apply inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent;
+  }
+  .input {
+    @apply w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-normal text-[var(--ink)] placeholder:text-[var(--ink-muted)]/70 outline-none transition focus:border-[var(--accent)] focus:ring-3 focus:ring-[var(--accent)]/15;
+  }
+  .label {
+    @apply flex flex-col gap-1.5 text-sm font-semibold text-[var(--ink)];
+  }
+  .card {
+    @apply rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(23,20,18,0.04)];
+  }
+  .card-muted {
+    @apply rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)];
+  }
+  .muted {
+    @apply text-sm text-[var(--ink-muted)];
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .bg-studio-glow {
+    background-image:
+      radial-gradient(ellipse 65% 45% at 15% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%),
+      radial-gradient(ellipse 55% 40% at 85% 10%, color-mix(in srgb, var(--teal) 10%, transparent), transparent 60%);
+  }
 }
 
 /* 404 "lost at sea" scene (components/LostAtSea.tsx) */

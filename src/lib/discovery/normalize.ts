@@ -1,15 +1,13 @@
 import net from "node:net";
-import { PLATFORM_LABELS, type Platform } from "./types";
+import { detectPlatform, defaultLabel } from "./platforms";
 import { platformKey } from "./urlkey";
+
+export { detectPlatform, defaultLabel };
 
 const MAX_URL_LENGTH = 2048;
 const TRACKING_PARAMS = new Set([
   "fbclid", "gclid", "igshid", "igsh", "si", "uo", "ls", "ref", "ref_", "mc_cid", "mc_eid",
 ]);
-
-function hostMatches(host: string, domain: string): boolean {
-  return host === domain || host.endsWith("." + domain);
-}
 
 /**
  * Returns a canonical https URL, or null if the input is not a safe public web URL.
@@ -52,60 +50,6 @@ export function normalizeUrl(input: string): string | null {
   if (out.endsWith("?")) out = out.slice(0, -1);
   if (u.pathname === "/" && !u.search) out = out.replace(/\/$/, "");
   return out.length <= MAX_URL_LENGTH ? out : null;
-}
-
-// Order matters: a more specific host goes before the domain that contains it.
-const HOSTS: [string, Platform][] = [
-  ["linkedin.com", "linkedin"], ["github.com", "github"], ["bsky.app", "bluesky"], ["reddit.com", "reddit"],
-  ["pinterest.com", "pinterest"], ["twitch.tv", "twitch"], ["vimeo.com", "vimeo"], ["mixcloud.com", "mixcloud"],
-  ["chat.whatsapp.com", "whatsapp"], ["wa.me", "whatsapp"], ["whatsapp.com", "whatsapp"], ["t.me", "telegram"],
-  ["discord.gg", "discord"], ["discord.com", "discord"], ["meetup.com", "meetup"], ["photos.google.com", "google_photos"],
-  ["photos.app.goo.gl", "google_photos"], ["flickr.com", "flickr"], ["substack.com", "substack"], ["medium.com", "medium"],
-  ["ko-fi.com", "kofi"], ["buymeacoffee.com", "buymeacoffee"], ["etsy.com", "etsy"],
-];
-
-/** Hostname-based platform detection. `relType` is a MusicBrainz relation type used as a hint. */
-export function detectPlatform(url: string, relType?: string): Platform {
-  let host: string;
-  try {
-    host = new URL(url).hostname.toLowerCase();
-  } catch {
-    return "other";
-  }
-  if (hostMatches(host, "music.youtube.com")) return "youtube_music";
-  if (hostMatches(host, "youtube.com") || hostMatches(host, "youtu.be")) return "youtube";
-  if (hostMatches(host, "spotify.com")) return "spotify";
-  if (["music.apple.com", "itunes.apple.com", "geo.music.apple.com"].some((d) => hostMatches(host, d))) return "apple_music";
-  if (hostMatches(host, "bandcamp.com")) return "bandcamp";
-  if (hostMatches(host, "soundcloud.com")) return "soundcloud";
-  if (hostMatches(host, "deezer.com")) return "deezer";
-  if (hostMatches(host, "tidal.com")) return "tidal";
-  if (/^music\.amazon\.[a-z.]+$/.test(host)) return "amazon_music";
-  if (hostMatches(host, "beatport.com")) return "beatport";
-  if (hostMatches(host, "instagram.com")) return "instagram";
-  if (hostMatches(host, "facebook.com") || hostMatches(host, "fb.com")) return "facebook";
-  if (hostMatches(host, "tiktok.com")) return "tiktok";
-  if (hostMatches(host, "twitter.com") || hostMatches(host, "x.com")) return "x";
-  if (hostMatches(host, "threads.net") || hostMatches(host, "threads.com")) return "threads";
-  if (hostMatches(host, "patreon.com")) return "patreon";
-  if (hostMatches(host, "elasticstage.com")) return "elastic_stage";
-  const known = HOSTS.find(([domain]) => hostMatches(host, domain));
-  if (known) return known[1];
-  if (/(^|\.)eventbrite\.[a-z.]+$/.test(host)) return "eventbrite";
-  if (relType === "bandcamp") return "bandcamp"; // custom Bandcamp domains
-  if (relType === "official homepage") return "website";
-  return "other";
-}
-
-export function defaultLabel(platform: Platform, url: string): string {
-  if (platform === "website" || platform === "other") {
-    try {
-      return new URL(url).hostname.replace(/^www\./, "");
-    } catch {
-      return PLATFORM_LABELS[platform];
-    }
-  }
-  return PLATFORM_LABELS[platform];
 }
 
 /** Identity used to drop duplicates: same platform page in different spellings, or same site with/without "www". */

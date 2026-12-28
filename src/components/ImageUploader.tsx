@@ -61,27 +61,27 @@ export function ImageUploader({ pageId, current, kind }: { pageId: string; curre
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={`relative overflow-hidden rounded-xl border ${square ? "aspect-square w-40" : "aspect-[16/7] w-full"} border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900`}>
+      <div className={`relative overflow-hidden rounded-xl border ${square ? "aspect-square w-40" : "aspect-[16/7] w-full"} border-[var(--border)] bg-[var(--surface-muted)]`}>
         {current ? (
           // eslint-disable-next-line @next/next/no-img-element -- own storage URL, preview only
           <img src={current} alt={copy.alt} className="h-full w-full object-cover" />
         ) : (
-          <p className="flex h-full items-center justify-center p-2 text-center text-sm text-zinc-500">{copy.empty}</p>
+          <p className="flex h-full items-center justify-center p-2 text-center text-sm text-[var(--ink-muted)]">{copy.empty}</p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={onPick} className="sr-only" id={copy.id} />
         <button type="button" disabled={pending} onClick={() => input.current?.click()}
-          className="btn btn-primary">
+          className="btn btn-primary btn-sm">
           {pending ? "Uploading…" : current ? "Replace image" : "Upload image"}
         </button>
         {current && (
           <button type="button" disabled={pending} onClick={() => start(async () => { await (square ? removeProfileImage : removeBackground)(pageId); })}
-            className="btn btn-secondary">Remove</button>
+            className="btn btn-secondary btn-sm">Remove</button>
         )}
-        <span className="text-xs text-zinc-500">{copy.hint}</span>
+        <span className="text-xs text-[var(--ink-muted)]">{copy.hint}</span>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
     </div>
   );
 }

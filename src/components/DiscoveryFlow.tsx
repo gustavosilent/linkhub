@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createPage } from "@/app/dashboard/actions";
+import { Icon } from "@/components/Icon";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import type { Candidate, DiscoveredLink, DiscoveryResult } from "@/lib/discovery/types";
 import { slugify } from "@/lib/slug";
 
@@ -102,64 +104,103 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
           label, url, platform, source: "discovered" as const,
         })),
       });
-      if (res.ok) router.push(`/dashboard/pages/${res.id}`);
+      if (res.ok) router.push(`/dashboard/pages/${res.id}?welcome=1`);
       else setError(res.error);
     });
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div role="tablist" aria-label="How to find your links" className="flex gap-2 text-sm">
+    <div className="card flex flex-col gap-6 p-5 sm:p-6">
+      <div role="tablist" aria-label="How to find your links" className="inline-flex self-start rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1 text-sm">
         {([["name", "Search by name"], ["link", "Paste a link"]] as const).map(([m, label]) => (
-          <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null); setResult(null); setCandidates(null); }}
-            className={`rounded-full border px-3 py-1 ${mode === m ? "border-violet-600 bg-violet-600 text-white" : "border-zinc-300 dark:border-zinc-700"}`}>
+          <button
+            key={m}
+            role="tab"
+            type="button"
+            aria-selected={mode === m}
+            onClick={() => { setMode(m); setError(null); setResult(null); setCandidates(null); }}
+            className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+              mode === m ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            }`}
+          >
             {label}
           </button>
         ))}
       </div>
 
       {mode === "name" ? (
-        <form onSubmit={search} className="flex gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} minLength={2} maxLength={100} required
+        <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            minLength={2}
+            maxLength={100}
+            required
             placeholder={type === "artist" ? "Artist or band name" : "Album or single title (add the artist for better results)"}
-            aria-label="Search" className="input flex-1" />
+            aria-label="Search"
+            className="input flex-1"
+          />
           <button disabled={busy !== null} className="btn btn-primary">
+            <Icon name="search" size={15} />
             {busy === "search" ? "Searching…" : "Search"}
           </button>
         </form>
       ) : (
         <form onSubmit={fromLink} className="flex flex-col gap-2">
-          <div className="flex gap-2">
-            <input value={pastedUrl} onChange={(e) => setPastedUrl(e.target.value)} required maxLength={500} type="url" inputMode="url"
-              placeholder={type === "artist" ? "https://open.spotify.com/artist/…  or Deezer / Apple Music / SoundCloud" : "https://open.spotify.com/album/…  or Deezer / Apple Music / SoundCloud"}
-              aria-label="Public link" className="input flex-1" />
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              value={pastedUrl}
+              onChange={(e) => setPastedUrl(e.target.value)}
+              required
+              maxLength={500}
+              type="url"
+              inputMode="url"
+              placeholder={type === "artist" ? "https://open.spotify.com/artist/…" : "https://open.spotify.com/album/…"}
+              aria-label="Public link"
+              className="input flex-1 font-mono text-xs sm:text-sm"
+            />
             <button disabled={busy !== null} className="btn btn-primary">
-              {busy === "links" ? "Reading…" : "Find"}
+              {busy === "links" ? "Reading…" : "Find links"}
             </button>
           </div>
-          <p className="text-xs text-zinc-500">
-            Paste your public {type === "artist" ? "artist profile" : "album or single"} link. We read the name from the platform and look for your other profiles.
+          <p className="muted text-xs">
+            Paste your public {type === "artist" ? "artist profile" : "album or single"} link from Spotify, Deezer, Apple Music, or SoundCloud.
           </p>
         </form>
       )}
 
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-300/60 bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger)]">
+          {error}
+        </p>
+      )}
 
       {candidates && candidates.length > 0 && !result && (
-        <p className="text-xs text-zinc-500">Not you? Use <button type="button" className="underline" onClick={() => setMode("link")}>Paste a link</button> or <button type="button" className="underline" onClick={startBlank}>start from scratch</button>.</p>
+        <p className="muted text-xs">
+          Not you? Switch to <button type="button" className="font-semibold underline" onClick={() => setMode("link")}>Paste a link</button> or <button type="button" className="font-semibold underline" onClick={startBlank}>start from scratch</button>.
+        </p>
       )}
 
       {candidates && !result && (
-        candidates.length === 0 ? <p className="text-sm text-zinc-500">No matches. Small or new artists are often missing from public databases. Try the <button type="button" className="underline" onClick={() => setMode("link")}>Paste a link</button> tab, or <button type="button" className="underline" onClick={startBlank}>start from scratch</button>.</p> : (
+        candidates.length === 0 ? (
+          <p className="muted">
+            No matches found. Try the <button type="button" className="font-semibold underline" onClick={() => setMode("link")}>Paste a link</button> tab, or <button type="button" className="font-semibold underline" onClick={startBlank}>start from scratch</button>.
+          </p>
+        ) : (
           <ul className="flex flex-col gap-2">
             {candidates.map((c) => (
               <li key={c.key}>
-                <button onClick={() => choose(c)} disabled={busy !== null}
-                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
-                  <span className="font-medium">{c.name}</span>
-                  <span className="ml-2 rounded-full bg-zinc-200 px-2 py-0.5 text-[11px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{SOURCE_NAME[c.source]}</span>
-                  {c.detail && <span className="ml-2 text-sm text-zinc-500">{c.detail}</span>}
-                  {busy === "links" && picked?.key === c.key && <span className="ml-2 text-sm">Finding links… this can take up to a minute</span>}
+                <button
+                  onClick={() => choose(c)}
+                  disabled={busy !== null}
+                  className="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-left transition hover:border-[var(--accent)]/50 hover:bg-[var(--surface-muted)] disabled:opacity-50"
+                >
+                  <span className="font-semibold">{c.name}</span>
+                  <span className="chip bg-[var(--surface-muted)] text-[var(--ink-muted)]">{SOURCE_NAME[c.source]}</span>
+                  {c.detail && <span className="text-xs text-[var(--ink-muted)]">{c.detail}</span>}
+                  {busy === "links" && picked?.key === c.key && (
+                    <span className="ml-auto text-xs font-medium text-[var(--accent-ink)]">Finding links…</span>
+                  )}
                 </button>
               </li>
             ))}
@@ -168,43 +209,56 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
       )}
 
       {result && (
-        <section className="flex flex-col gap-4">
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            Links come from public, community-edited sources and can be wrong. Review each one before publishing.
+        <section className="flex flex-col gap-4 border-t border-[var(--border)] pt-5">
+          <p className="rounded-xl border border-[var(--amber)]/35 bg-[var(--amber-soft)] p-3.5 text-sm text-amber-950 dark:text-amber-100">
+            Links come from public, community-edited sources and can occasionally be wrong. Review each one before publishing.
           </p>
-          {result.notice && <p className="rounded-lg bg-zinc-100 p-3 text-sm dark:bg-zinc-900">{result.notice}</p>}
+          {result.notice && <p className="card-muted p-3 text-sm">{result.notice}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">Page title
+            <label className="label">Page title
               <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="input" />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">Address
-              <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} maxLength={40} className="input" />
+            <label className="label">Address
+              <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} maxLength={40} className="input font-mono" />
             </label>
           </div>
           {rows.length === 0 ? (
-            <p className="text-sm text-zinc-500">No public links found. You can add them by hand after creating the page.</p>
+            <p className="muted">No public links found. You can add them right after creating the page.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {rows.map((r, i) => (
-                <li key={r.url} className="flex items-center gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
-                  <input type="checkbox" checked={r.selected} aria-label={`Include ${r.label}`}
-                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, selected: e.target.checked } : x)))} />
-                  <div className="min-w-0 flex-1">
-                    <input value={r.label} maxLength={80} aria-label="Label"
+                <li key={r.url} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
+                  <input
+                    type="checkbox"
+                    checked={r.selected}
+                    aria-label={`Include ${r.label}`}
+                    className="size-4 accent-[var(--accent)]"
+                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, selected: e.target.checked } : x)))}
+                  />
+                  <PlatformIcon platform={r.platform} size={32} />
+                  <div className="min-w-0 flex-1 basis-40">
+                    <input
+                      value={r.label}
+                      maxLength={80}
+                      aria-label="Label"
                       onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                      className="w-full rounded border border-transparent bg-transparent font-medium hover:border-zinc-300 dark:hover:border-zinc-700" />
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-zinc-500 hover:underline">{r.url}</a>
+                      className="w-full rounded border border-transparent bg-transparent text-sm font-semibold hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-xs text-[var(--ink-muted)] hover:underline">
+                      {r.url}
+                    </a>
                   </div>
-                  <span className={`shrink-0 text-xs ${r.status === "dead" ? "text-red-600" : "text-zinc-500"}`}>
-                    {r.confidence === "suggested" ? "suggested: confirm it's you · " : r.confidence === "verified" ? "verified · " : ""}{r.source} · {STATUS_TEXT[r.status]}
+                  <span className={`chip shrink-0 ${r.status === "dead" ? "bg-[var(--danger-soft)] text-[var(--danger)]" : r.confidence === "verified" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "bg-[var(--surface-muted)] text-[var(--ink-muted)]"}`}>
+                    {r.confidence === "suggested" ? "suggested · " : r.confidence === "verified" ? "verified · " : ""}
+                    {r.source} · {STATUS_TEXT[r.status]}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-          <button onClick={save} disabled={pending || !title.trim() || !slug}
-            className="btn btn-primary self-start">
-            {pending ? "Creating…" : "Create page (as draft)"}
+          <button onClick={save} disabled={pending || !title.trim() || !slug} className="btn btn-primary self-start">
+            {pending ? "Creating…" : "Create hub (as draft)"}
+            {!pending && <Icon name="arrow" size={15} />}
           </button>
         </section>
       )}
