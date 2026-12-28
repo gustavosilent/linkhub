@@ -8,7 +8,7 @@ import { asUser } from "@/lib/db";
 import { siteUrl } from "@/lib/env";
 import { togglePublished } from "./actions";
 
-export const metadata = { title: "Hub" };
+export const metadata = { title: "Hubs" };
 
 interface PageRow {
   id: string;
@@ -78,98 +78,54 @@ export default async function Dashboard() {
     );
   }
 
-  // State B: Returning user — profile loaded immediately.
-  const [primary, ...others] = roots;
+  // State B: Returning user — generic profile overview with all hubs listed uniformly below.
   const subPagesOf = (id: string) => pages.filter((p) => p.parent_id === id);
-  const primarySubs = subPagesOf(primary.id);
-  const primaryClicks = clicksByPage.get(primary.id) ?? 0;
-  const primaryUrl = `${base}/${primary.slug}`;
+  const liveCount = roots.filter((p) => p.published).length;
+  const totalLinks = pages.reduce((n, p) => n + p.links, 0);
+  const totalPhotos = pages.reduce((n, p) => n + p.photos, 0);
+  const totalClicks = [...clicksByPage.values()].reduce((n, c) => n + c, 0);
 
   return (
     <div className="flex flex-col gap-10">
-      {/* Top Identity Band */}
-      <section className="flex flex-col gap-6 border-b border-[var(--line)] pb-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-5">
-            {primary.profile_url ? (
-              // eslint-disable-next-line @next/next/no-img-element -- own storage URL
-              <img
-                src={primary.profile_url}
-                alt={primary.title}
-                className="size-16 shrink-0 border border-[var(--line-strong)] object-cover sm:size-20"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="flex size-16 shrink-0 items-center justify-center border border-[var(--line-strong)] bg-[var(--surface-2)] font-display text-3xl font-black uppercase text-[#F4F2EE] sm:size-20"
-              >
-                {Array.from(primary.title)[0]?.toUpperCase()}
-              </span>
-            )}
-
-            <div className="flex min-w-0 flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="kicker">
-                  <span className={primary.published ? "text-[#22C55E]" : "text-[var(--ink-dim)]"}>●</span>{" "}
-                  {primary.published ? "LIVE" : "DRAFT"}
-                </p>
-                <span className="font-mono text-xs text-[var(--ink-muted)]">/{primary.slug}</span>
-              </div>
-              <h1 className="poster break-words text-4xl sm:text-6xl">{primary.title}</h1>
-              {primary.bio && (
-                <p className="max-w-xl font-mono text-xs leading-relaxed text-[var(--ink-muted)]">
-                  {primary.bio}
-                </p>
-              )}
-            </div>
+      {/* Top Generic Profile Header */}
+      <section className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-8">
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="kicker">
+            <span className="text-[#FF2A1F]">01</span> / PROFILE · {liveCount} LIVE OF {roots.length}
+          </p>
+          <h1 className="poster text-5xl sm:text-6xl">
+            YOUR HUBS<span className="text-[#FF2A1F]">.</span>
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-[var(--ink-muted)]">
+            <span className="break-all text-[#F4F2EE]">{user.email}</span>
+            <Link href="/dashboard/analytics" className="uppercase tracking-[0.12em] transition hover:text-[#F4F2EE]">
+              ANALYTICS ↗
+            </Link>
+            <Link href="/dashboard/account" className="uppercase tracking-[0.12em] transition hover:text-[#F4F2EE]">
+              ACCOUNT ↗
+            </Link>
           </div>
-
-          <Link href="/dashboard/new" className="btn btn-secondary btn-sm">
-            + NEW HUB
-          </Link>
         </div>
 
-        {/* Action Row */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link href={`/dashboard/pages/${primary.id}`} className="btn btn-primary">
-            <span className="dot-red" aria-hidden="true" />
-            EDIT HUB →
-          </Link>
-          <Link href={`/dashboard/pages/${primary.id}#add-link`} className="btn btn-secondary">
-            + ADD LINK
-          </Link>
-          <CopyLinkButton value={primaryUrl} className="btn btn-secondary" />
-          <form action={togglePublished.bind(null, primary.id)}>
-            <button type="submit" className="btn btn-ghost">
-              {primary.published ? "SET DRAFT" : "PUBLISH"}
-            </button>
-          </form>
-          {primary.published && (
-            <a
-              href={`/${primary.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-ghost sm:ml-auto"
-            >
-              OPEN ↗
-            </a>
-          )}
-        </div>
+        <Link href="/dashboard/new" className="btn btn-primary">
+          <span className="dot-red" aria-hidden="true" />
+          + NEW HUB
+        </Link>
       </section>
 
-      {/* Exposed 4-cell KPI Grid */}
+      {/* Exposed 4-cell Account-Wide KPI Grid */}
       <dl className="grid grid-cols-2 border border-[var(--line)] sm:grid-cols-4">
         {[
-          ["01", "LINKS", primary.links],
-          ["02", "CATEGORIES", primary.sections.length],
-          ["03", "PHOTOS", primary.photos],
-          ["04", "CLICKS 30D", primaryClicks],
+          ["01", "HUBS", roots.length],
+          ["02", "LINKS", totalLinks],
+          ["03", "PHOTOS", totalPhotos],
+          ["04", "CLICKS 30D", totalClicks],
         ].map(([num, label, value], i) => (
           <div
             key={label}
-            className={`bg-[var(--surface)] p-5 ${
-              i < 3 ? "border-b border-[var(--line)] sm:border-r sm:border-b-0" : ""
-            } ${i === 0 ? "border-r sm:border-r" : ""} ${i === 2 ? "border-r sm:border-r" : ""}`}
+            className={`${i < 2 ? "border-b sm:border-b-0" : ""} ${i % 2 === 0 ? "border-r" : ""} ${
+              i < 3 ? "sm:border-r" : ""
+            } border-[var(--line)] bg-[var(--surface)] p-5`}
           >
             <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
               <span className="text-[#FF2A1F]">{num}</span> / {label}
@@ -181,87 +137,135 @@ export default async function Dashboard() {
         ))}
       </dl>
 
-      {/* Active Categories */}
-      {primary.sections.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="kicker mr-2">CATEGORIES /</span>
-          {primary.sections.map((sec) => {
-            const cat = matchCategoryByName(sec);
+      {/* All Hubs List */}
+      <section className="flex flex-col">
+        <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
+          <h2 className="kicker">
+            <span className="text-[#FF2A1F]">02</span> / ALL HUBS ({roots.length})
+          </h2>
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-dim)]">
+            NEWEST FIRST
+          </span>
+        </div>
+
+        <ul className="divide-y divide-[var(--line)] border-b border-[var(--line)]">
+          {roots.map((p) => {
+            const hubUrl = `${base}/${p.slug}`;
+            const hubClicks = clicksByPage.get(p.id) ?? 0;
+            const subs = subPagesOf(p.id);
+
             return (
-              <span key={sec} className="tag">
-                <Icon name={cat?.icon ?? "link"} size={11} />
-                {sec}
-              </span>
+              <li key={p.id} className="flex flex-col">
+                <div className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-4">
+                    {p.profile_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- own storage URL
+                      <img
+                        src={p.profile_url}
+                        alt={p.title}
+                        className="size-12 shrink-0 border border-[var(--line-strong)] object-cover sm:size-14"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="flex size-12 shrink-0 items-center justify-center border border-[var(--line-strong)] bg-[var(--surface-2)] font-display text-2xl font-black uppercase text-[#F4F2EE] sm:size-14"
+                      >
+                        {Array.from(p.title)[0]?.toUpperCase()}
+                      </span>
+                    )}
+
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                          href={`/dashboard/pages/${p.id}`}
+                          className="font-display text-xl font-black uppercase tracking-[-0.02em] text-[#F4F2EE] transition hover:text-[#FF2A1F] sm:text-2xl"
+                        >
+                          {p.title}
+                        </Link>
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                          <span className={p.published ? "text-[#22C55E]" : "text-[var(--ink-dim)]"}>●</span>{" "}
+                          {p.published ? "LIVE" : "DRAFT"}
+                        </span>
+                      </div>
+
+                      <p className="font-mono text-xs text-[var(--ink-muted)]">
+                        /{p.slug} · {p.links} LINKS · {p.photos} PHOTOS · {hubClicks} CLICKS
+                      </p>
+
+                      {p.bio && (
+                        <p className="line-clamp-1 max-w-xl font-mono text-xs text-[var(--ink-dim)]">
+                          {p.bio}
+                        </p>
+                      )}
+
+                      {p.sections.length > 0 && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          {p.sections.map((sec) => {
+                            const cat = matchCategoryByName(sec);
+                            return (
+                              <span key={sec} className="tag">
+                                <Icon name={cat?.icon ?? "link"} size={10} />
+                                {sec}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
+                    <CopyLinkButton value={hubUrl} label="COPY" className="btn btn-ghost btn-sm" />
+                    <form action={togglePublished.bind(null, p.id)}>
+                      <button type="submit" className="btn btn-ghost btn-sm">
+                        {p.published ? "SET DRAFT" : "PUBLISH"}
+                      </button>
+                    </form>
+                    {p.published && (
+                      <a
+                        href={`/${p.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-ghost btn-sm"
+                      >
+                        OPEN ↗
+                      </a>
+                    )}
+                    <Link href={`/dashboard/pages/${p.id}`} className="btn btn-secondary btn-sm">
+                      EDIT →
+                    </Link>
+                  </div>
+                </div>
+
+                {subs.length > 0 && (
+                  <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)] pt-3 pb-4 sm:ml-[4.5rem]">
+                    {subs.map((sub) => (
+                      <li key={sub.id} className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                        <div className="flex min-w-0 items-baseline gap-2.5">
+                          <span aria-hidden="true" className="font-mono text-xs text-[var(--ink-dim)]">
+                            ↳
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-display text-sm font-extrabold uppercase text-[#F4F2EE]">
+                              {sub.title}
+                            </p>
+                            <p className="font-mono text-xs text-[var(--ink-muted)]">
+                              /{p.slug}/{sub.slug} · {sub.links} LINKS · {sub.published ? "LIVE" : "DRAFT"}
+                            </p>
+                          </div>
+                        </div>
+                        <Link href={`/dashboard/pages/${sub.id}`} className="btn btn-ghost btn-sm">
+                          EDIT →
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
             );
           })}
-        </div>
-      )}
-
-      {/* Sub-pages Table */}
-      {primarySubs.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
-            <h2 className="kicker">
-              <span className="text-[#FF2A1F]">05</span> / SUB-PAGES ({primarySubs.length})
-            </h2>
-            <Link
-              href={`/dashboard/new?parent=${primary.id}`}
-              className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] hover:text-[#F4F2EE]"
-            >
-              + ADD
-            </Link>
-          </div>
-          <ul className="divide-y divide-[var(--line)] border-b border-[var(--line)]">
-            {primarySubs.map((sub) => (
-              <li key={sub.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                <div className="min-w-0">
-                  <p className="font-display text-lg font-extrabold uppercase">{sub.title}</p>
-                  <p className="font-mono text-xs text-[var(--ink-muted)]">
-                    /{primary.slug}/{sub.slug} · {sub.links} LINKS · {sub.published ? "LIVE" : "DRAFT"}
-                  </p>
-                </div>
-                <Link href={`/dashboard/pages/${sub.id}`} className="btn btn-secondary btn-sm">
-                  EDIT →
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Additional Hubs */}
-      {others.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="kicker border-b border-[var(--line)] pb-2.5">
-            OTHER HUBS ({others.length})
-          </h2>
-          <ul className="divide-y divide-[var(--line)] border-b border-[var(--line)]">
-            {others.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 font-display text-lg font-extrabold uppercase">
-                    <span>{p.title}</span>
-                    <span className="tag">{p.published ? "LIVE" : "DRAFT"}</span>
-                  </p>
-                  <p className="font-mono text-xs text-[var(--ink-muted)]">
-                    /{p.slug} · {p.links} LINKS · {clicksByPage.get(p.id) ?? 0} CLICKS
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  {p.published && (
-                    <a href={`/${p.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
-                      OPEN ↗
-                    </a>
-                  )}
-                  <Link href={`/dashboard/pages/${p.id}`} className="btn btn-secondary btn-sm">
-                    EDIT →
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        </ul>
+      </section>
     </div>
   );
 }
