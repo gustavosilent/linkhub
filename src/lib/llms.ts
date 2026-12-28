@@ -5,7 +5,7 @@ export function llmsText(base: string, pages: { path: string; title: string }[])
   return [
     "# LinkHub",
     "",
-    "> One link to everything. Public link hubs for people, studios, projects, websites, social profiles, music, videos, shops, communities, and photo galleries.",
+    "> Everything you do, one link. Public link hubs for people, studios, projects, websites, social profiles, music, videos, shops, communities, and photo galleries.",
     "",
     "Page content is published by its owners and is not verified by LinkHub.",
     "",

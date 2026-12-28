@@ -19,7 +19,7 @@ function AppStructuredData() {
     operatingSystem: "Any",
     url: siteUrl(),
     description:
-      "One link to everything: projects, websites, music, social profiles, communities, shops, videos, and photo galleries.",
+      "Everything you do, one link. Projects, websites, music, social profiles, communities, shops, videos, and photo galleries.",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   };
   return (
@@ -50,15 +50,15 @@ export default function Home() {
       <main className="flex flex-1 flex-col justify-between">
         <section className="flex flex-1 flex-col justify-center px-5 py-16 sm:px-8 sm:py-20">
           <p className="kicker mb-6">
-            <span className="text-[#FF2A1F]">00</span> / ONE URL FOR EVERYTHING
+            <span className="text-[#FF2A1F]">00</span> / YOUR WORK, MUSIC, SOCIALS &amp; MORE
           </p>
 
           <h1 className="poster text-[clamp(3.1rem,10vw,8.75rem)] leading-[0.84] tracking-[-0.05em]">
-            ONE LINK
+            EVERYTHING
             <br />
-            TO
+            YOU DO<span className="text-[#FF2A1F]">.</span>
             <br />
-            EVERYTHING<span className="text-[#FF2A1F]">.</span>
+            ONE LINK<span className="text-[#FF2A1F]">.</span>
           </h1>
 
           <p className="mt-8 max-w-lg font-mono text-sm leading-relaxed text-[var(--ink-muted)]">
