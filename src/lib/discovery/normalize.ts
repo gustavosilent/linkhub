@@ -54,6 +54,16 @@ export function normalizeUrl(input: string): string | null {
   return out.length <= MAX_URL_LENGTH ? out : null;
 }
 
+// Order matters: a more specific host goes before the domain that contains it.
+const HOSTS: [string, Platform][] = [
+  ["linkedin.com", "linkedin"], ["github.com", "github"], ["bsky.app", "bluesky"], ["reddit.com", "reddit"],
+  ["pinterest.com", "pinterest"], ["twitch.tv", "twitch"], ["vimeo.com", "vimeo"], ["mixcloud.com", "mixcloud"],
+  ["chat.whatsapp.com", "whatsapp"], ["wa.me", "whatsapp"], ["whatsapp.com", "whatsapp"], ["t.me", "telegram"],
+  ["discord.gg", "discord"], ["discord.com", "discord"], ["meetup.com", "meetup"], ["photos.google.com", "google_photos"],
+  ["photos.app.goo.gl", "google_photos"], ["flickr.com", "flickr"], ["substack.com", "substack"], ["medium.com", "medium"],
+  ["ko-fi.com", "kofi"], ["buymeacoffee.com", "buymeacoffee"], ["etsy.com", "etsy"],
+];
+
 /** Hostname-based platform detection. `relType` is a MusicBrainz relation type used as a hint. */
 export function detectPlatform(url: string, relType?: string): Platform {
   let host: string;
@@ -79,6 +89,9 @@ export function detectPlatform(url: string, relType?: string): Platform {
   if (hostMatches(host, "threads.net") || hostMatches(host, "threads.com")) return "threads";
   if (hostMatches(host, "patreon.com")) return "patreon";
   if (hostMatches(host, "elasticstage.com")) return "elastic_stage";
+  const known = HOSTS.find(([domain]) => hostMatches(host, domain));
+  if (known) return known[1];
+  if (/(^|\.)eventbrite\.[a-z.]+$/.test(host)) return "eventbrite";
   if (relType === "bandcamp") return "bandcamp"; // custom Bandcamp domains
   if (relType === "official homepage") return "website";
   return "other";

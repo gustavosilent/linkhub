@@ -32,14 +32,20 @@ async function expire(db: Db, where: string, id: string) {
   for (const r of rows) updateTag(pageTag(r.slug));
 }
 
-/** Takes a page or link offline (or restores it). The owner cannot undo this. */
-export async function setRemoved(kind: "page" | "link", id: string, removed: boolean) {
+const MODERATED = {
+  page: { table: "pages", where: "p.id = $1" },
+  link: { table: "links", where: "p.id = (select page_id from links where id = $1)" },
+  photo: { table: "photos", where: "p.id = (select page_id from photos where id = $1)" },
+} as const;
+
+/** Takes a page, link or photo offline (or restores it). The owner cannot undo this. */
+export async function setRemoved(kind: "page" | "link" | "photo", id: string, removed: boolean) {
   await requireAdmin();
-  if (!uuid.safeParse(id).success) return;
-  const table = kind === "page" ? "pages" : "links";
+  if (!uuid.safeParse(id).success || !Object.hasOwn(MODERATED, kind)) return;
+  const { table, where } = MODERATED[kind];
   await asAdmin(async (db) => {
     await db.query(`update ${table} set removed_at = case when $2 then now() end where id = $1`, [id, removed === true]);
-    await expire(db, kind === "page" ? "p.id = $1" : "p.id = (select page_id from links where id = $1)", id);
+    await expire(db, where, id);
   });
   redirect("/admin");
 }

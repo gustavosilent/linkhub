@@ -9,12 +9,13 @@ import { adminSignIn, adminSignOut, setRemoved, setSuspended } from "./actions";
 
 export const metadata: Metadata = { title: "Admin · LinkHub", robots: { index: false, follow: false } };
 
-const btn = "rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
+const btn = "btn btn-secondary px-3 py-1 text-xs";
 const ERRORS: Record<string, string> = { password: "Wrong password.", wait: "Too many attempts. Try again later." };
 
 interface UserRow { id: string; email: string; joined: string; suspended: boolean; pages: number; clicks: number }
 interface PageRow { id: string; path: string; title: string; email: string; published: boolean; removed: boolean; clicks: number }
 interface LinkRow { id: string; page_id: string; label: string; url: string; hidden: boolean; removed: boolean; clicks: number }
+interface PhotoRow { id: string; page_id: string; url: string; caption: string | null; removed: boolean }
 
 function Login({ error }: { error: string | null }) {
   return (
@@ -22,12 +23,12 @@ function Login({ error }: { error: string | null }) {
       <h1 className="text-2xl font-semibold">Admin</h1>
       <label htmlFor="password" className="text-sm font-medium">Password</label>
       <input id="password" name="password" type="password" required autoComplete="current-password"
-        className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
+        className="input" />
       {!usablePassword(process.env.ADMIN_PASSWORD) && (
         <p role="alert" className="text-sm text-amber-700">Admin is switched off: set ADMIN_PASSWORD to at least {MIN_ADMIN_PASSWORD} characters and redeploy.</p>
       )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <SubmitButton className="rounded-lg bg-black px-4 py-2 font-medium text-white dark:bg-white dark:text-black" pendingText="Checking…">Sign in</SubmitButton>
+      <SubmitButton className="btn btn-primary" pendingText="Checking…">Sign in</SubmitButton>
     </form>
   );
 }
@@ -36,7 +37,7 @@ async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["sear
   const sp = await searchParams;
   if (!(await isAdmin())) return <Login error={typeof sp.error === "string" ? ERRORS[sp.error] ?? null : null} />;
 
-  const { users, pages, links, mail } = await asAdmin(async (db) => ({
+  const { users, pages, links, photos, mail } = await asAdmin(async (db) => ({
     users: (await db.query<UserRow>(
       `select u.id, u.email, to_char(u."createdAt", 'YYYY-MM-DD') as joined, app.is_suspended(u.id) as suspended,
               (select count(*)::int from pages p where p.owner_id = u.id) as pages,
@@ -51,6 +52,8 @@ async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["sear
       `select l.id, l.page_id, l.label, l.url, l.hidden, l.removed_at is not null as removed,
               (select count(*)::int from clicks c where c.link_id = l.id) as clicks
          from links l order by l.position, l.created_at limit 5000`)).rows,
+    photos: (await db.query<PhotoRow>(
+      "select id, page_id, url, caption, removed_at is not null as removed from photos order by position, created_at limit 5000")).rows,
     mail: (await db.query<{ total: number; signups: number; month: number }>(
       `select coalesce(sum(total) filter (where day = (now() at time zone 'utc')::date), 0)::int as total,
               coalesce(sum(signups) filter (where day = (now() at time zone 'utc')::date), 0)::int as signups,
@@ -81,7 +84,7 @@ async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["sear
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Pages and links</h2>
+        <h2 className="text-lg font-semibold">Pages, links and photos</h2>
         {pages.map((p) => (
           <details key={p.id} className="rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-800">
             <summary className="cursor-pointer">
@@ -100,6 +103,17 @@ async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["sear
                   <form action={setRemoved.bind(null, "link", l.id, !l.removed)}><button className={btn}>{l.removed ? "Restore" : "Remove"}</button></form>
                 </div>
               ))}
+              {photos.some((f) => f.page_id === p.id) && (
+                <ul className="flex flex-wrap gap-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+                  {photos.filter((f) => f.page_id === p.id).map((f) => (
+                    <li key={f.id} className="flex w-28 flex-col gap-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- own storage URL, moderation preview */}
+                      <a href={f.url} target="_blank" rel="noopener noreferrer"><img src={f.url} alt={f.caption ?? "Photo"} loading="lazy" className={`aspect-square w-28 rounded-lg object-cover ${f.removed ? "opacity-40" : ""}`} /></a>
+                      <form action={setRemoved.bind(null, "photo", f.id, !f.removed)}><button className={btn}>{f.removed ? "Restore" : "Remove"}</button></form>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </details>
         ))}

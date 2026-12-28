@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
 
-export const metadata = { title: "Analytics · LinkHub" };
+export const metadata = { title: "Clicks · LinkHub" };
 
 interface Stat { page_id: string; link_id: string; day: string; clicks: number }
 
@@ -32,17 +32,17 @@ export default async function Analytics() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-2xl font-semibold">Analytics</h1>
+        <h1 className="text-2xl font-bold">Clicks</h1>
         <p className="text-sm text-zinc-500">Last 30 days · {total} clicks · no IP addresses or cookies are stored</p>
       </div>
-      <section aria-label="Clicks per day" className="flex h-32 items-end gap-1">
+      <section aria-label="Clicks per day" className="card flex h-40 items-end gap-1 p-4">
         {days.length === 0 && <p className="text-sm text-zinc-500">No clicks yet.</p>}
         {days.map(([day, n]) => (
-          <div key={day} title={`${day}: ${n}`} className="flex-1 rounded-t bg-zinc-800 dark:bg-zinc-200" style={{ height: `${(n / max) * 100}%`, minHeight: 2 }} />
+          <div key={day} title={`${day}: ${n}`} className="flex-1 rounded-t bg-violet-500" style={{ height: `${(n / max) * 100}%`, minHeight: 2 }} />
         ))}
       </section>
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">Top links</h2>
+      <section className="card p-4">
+        <h2 className="mb-2 text-lg font-bold">Top links</h2>
         <table className="w-full text-sm">
           <thead className="text-left text-zinc-500"><tr><th className="py-1">Link</th><th>Page</th><th className="text-right">Clicks</th></tr></thead>
           <tbody>

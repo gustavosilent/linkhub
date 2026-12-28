@@ -1,7 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { asAnon } from "@/lib/db";
 
-export interface PublicLink { id: string; label: string; url: string; platform: string; featured: boolean }
+export interface PublicLink { id: string; label: string; url: string; platform: string; featured: boolean; section: string | null }
+export interface PublicPhoto { id: string; url: string; caption: string | null }
 export interface PublicRelease { slug: string; title: string; artworkUrl: string | null }
 export interface PublicPage {
   id: string;
@@ -16,11 +17,14 @@ export interface PublicPage {
   isRelease: boolean;
   links: PublicLink[];
   releases: PublicRelease[];
+  photos: PublicPhoto[];
+  /** True when the page is linked to a music database entry. */
+  isMusic: boolean;
 }
 
 export const pageTag = (rootSlug: string) => `page:${rootSlug}`;
 
-interface PageRow { id: string; slug: string; title: string; bio: string | null; artwork_url: string | null; background_url: string | null; profile_url: string | null }
+interface PageRow { id: string; slug: string; title: string; bio: string | null; artwork_url: string | null; background_url: string | null; profile_url: string | null; mbid: string | null }
 
 /**
  * Published page (and its visible links) as the anonymous role; RLS guarantees drafts and hidden
@@ -33,7 +37,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
   cacheTag(pageTag(rootSlug));
 
   return asAnon(async (db) => {
-    const cols = "id, slug, title, bio, artwork_url, background_url, profile_url";
+    const cols = "id, slug, title, bio, artwork_url, background_url, profile_url, mbid";
     const { rows: [root] } = await db.query<PageRow>(`select ${cols} from pages where slug = $1 and parent_id is null`, [rootSlug]);
     if (!root) return null;
 
@@ -45,7 +49,10 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
     }
 
     const { rows: links } = await db.query<PublicLink>(
-      "select id, label, url, platform, featured from links where page_id = $1 order by position, created_at", [page.id]);
+      "select id, label, url, platform, featured, section from links where page_id = $1 order by position, created_at", [page.id]);
+
+    const { rows: photos } = await db.query<PublicPhoto>(
+      "select id, url, caption from photos where page_id = $1 order by position, created_at", [page.id]);
 
     let releases: PublicRelease[] = [];
     if (!releaseSlug) {
@@ -66,6 +73,8 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
       isRelease: Boolean(releaseSlug),
       links,
       releases,
+      photos,
+      isMusic: Boolean(page.mbid),
     };
   });
 }
