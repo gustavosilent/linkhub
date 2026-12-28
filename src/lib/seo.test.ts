@@ -24,7 +24,7 @@ describe("hubDescription", () => {
           { section: "Shop" },
         ],
       }),
-    ).toBe("Alex Rivera — Projects, Music, Social, Community. One link to everything on LinkHub.");
+    ).toBe("Alex Rivera — Projects, Music, Social, Community. All in one link on LinkHub.");
   });
 
   it("uses universal fallback copy when there is no bio or category", () => {

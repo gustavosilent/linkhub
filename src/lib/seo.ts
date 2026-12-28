@@ -17,7 +17,7 @@ export function hubDescription(page: {
 
   const categories = [...new Set(page.links.map((l) => l.section?.trim()).filter((s): s is string => Boolean(s)))].slice(0, 4);
   if (categories.length > 0) {
-    return `${page.title} — ${categories.join(", ")}. One link to everything on LinkHub.`;
+    return `${page.title} — ${categories.join(", ")}. All in one link on LinkHub.`;
   }
 
   return `${page.title} — all links, projects, and profiles in one place on LinkHub.`;

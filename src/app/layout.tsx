@@ -14,9 +14,9 @@ const jetbrains = JetBrains_Mono({
   weight: ["400", "500", "600", "700"],
 });
 
-const DEFAULT_TITLE = "LinkHub — One link to everything";
+const DEFAULT_TITLE = "LinkHub — Everything you do, one link";
 const DEFAULT_DESCRIPTION =
-  "One link to everything: projects, websites, music, social profiles, communities, shops, videos, and photo galleries. Passwordless email login. Zero tracking.";
+  "Everything you do, one link. Projects, websites, music, social profiles, communities, shops, videos, and photo galleries. Passwordless email login. Zero tracking.";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   keywords: [
     "link hub",
     "link in bio",
-    "one link to everything",
+    "everything you do one link",
     "portfolio links",
     "creator hub",
     "project links",

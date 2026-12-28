@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "LinkHub — One link to everything";
+export const alt = "LinkHub — Everything you do, one link";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -45,14 +45,15 @@ export default function OpenGraphImage() {
 
         {/* Center poster headline */}
         <div style={{ display: "flex", flexDirection: "column", gap: "0px", marginTop: "-10px" }}>
-          <div style={{ display: "flex", fontSize: 124, fontWeight: 900, lineHeight: 0.88, letterSpacing: "-0.05em" }}>
-            ONE LINK
+          <div style={{ display: "flex", fontSize: 120, fontWeight: 900, lineHeight: 0.88, letterSpacing: "-0.05em" }}>
+            EVERYTHING
           </div>
-          <div style={{ display: "flex", fontSize: 124, fontWeight: 900, lineHeight: 0.88, letterSpacing: "-0.05em" }}>
-            TO
+          <div style={{ display: "flex", fontSize: 120, fontWeight: 900, lineHeight: 0.88, letterSpacing: "-0.05em" }}>
+            <span>YOU DO</span>
+            <span style={{ color: "#FF2A1F" }}>.</span>
           </div>
-          <div style={{ display: "flex", fontSize: 124, fontWeight: 900, lineHeight: 0.88, letterSpacing: "-0.05em" }}>
-            <span>EVERYTHING</span>
+          <div style={{ display: "flex", fontSize: 120, fontWeight: 900, lineHeight: 0.88, letterSpacing: "-0.05em" }}>
+            <span>ONE LINK</span>
             <span style={{ color: "#FF2A1F" }}>.</span>
           </div>
         </div>
