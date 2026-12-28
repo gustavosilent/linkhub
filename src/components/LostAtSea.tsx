@@ -19,7 +19,7 @@ export function LostAtSea() {
       </svg>
       <h1 className="text-3xl font-bold">404: lost at sea</h1>
       <p className="max-w-sm text-slate-300">This link drifted away, or someone took it off the map. The captain has no idea where we are either.</p>
-      <Link href="/" className="rounded-lg bg-white px-5 py-2.5 font-medium text-black">Row back to shore</Link>
+      <Link href="/" className="btn bg-white text-black hover:bg-violet-100">Row back to shore</Link>
     </main>
   );
 }

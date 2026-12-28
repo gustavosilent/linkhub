@@ -109,10 +109,10 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
 
   return (
     <div className="flex flex-col gap-6">
-      <div role="tablist" aria-label="How to find your music" className="flex gap-2 text-sm">
+      <div role="tablist" aria-label="How to find your links" className="flex gap-2 text-sm">
         {([["name", "Search by name"], ["link", "Paste a link"]] as const).map(([m, label]) => (
           <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null); setResult(null); setCandidates(null); }}
-            className={`rounded-full border px-3 py-1 ${mode === m ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black" : "border-zinc-300 dark:border-zinc-700"}`}>
+            className={`rounded-full border px-3 py-1 ${mode === m ? "border-violet-600 bg-violet-600 text-white" : "border-zinc-300 dark:border-zinc-700"}`}>
             {label}
           </button>
         ))}
@@ -122,8 +122,8 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
         <form onSubmit={search} className="flex gap-2">
           <input value={query} onChange={(e) => setQuery(e.target.value)} minLength={2} maxLength={100} required
             placeholder={type === "artist" ? "Artist or band name" : "Album or single title (add the artist for better results)"}
-            aria-label="Search" className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
-          <button disabled={busy !== null} className="rounded-lg bg-black px-4 py-2 font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+            aria-label="Search" className="input flex-1" />
+          <button disabled={busy !== null} className="btn btn-primary">
             {busy === "search" ? "Searching…" : "Search"}
           </button>
         </form>
@@ -132,8 +132,8 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
           <div className="flex gap-2">
             <input value={pastedUrl} onChange={(e) => setPastedUrl(e.target.value)} required maxLength={500} type="url" inputMode="url"
               placeholder={type === "artist" ? "https://open.spotify.com/artist/…  or Deezer / Apple Music / SoundCloud" : "https://open.spotify.com/album/…  or Deezer / Apple Music / SoundCloud"}
-              aria-label="Public link" className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
-            <button disabled={busy !== null} className="rounded-lg bg-black px-4 py-2 font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+              aria-label="Public link" className="input flex-1" />
+            <button disabled={busy !== null} className="btn btn-primary">
               {busy === "links" ? "Reading…" : "Find"}
             </button>
           </div>
@@ -175,10 +175,10 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
           {result.notice && <p className="rounded-lg bg-zinc-100 p-3 text-sm dark:bg-zinc-900">{result.notice}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-sm font-medium">Page title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="rounded-lg border border-zinc-300 px-3 py-2 font-normal dark:border-zinc-700 dark:bg-zinc-900" />
+              <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="input" />
             </label>
             <label className="flex flex-col gap-1 text-sm font-medium">Address
-              <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} maxLength={40} className="rounded-lg border border-zinc-300 px-3 py-2 font-normal dark:border-zinc-700 dark:bg-zinc-900" />
+              <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} maxLength={40} className="input" />
             </label>
           </div>
           {rows.length === 0 ? (
@@ -203,7 +203,7 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
             </ul>
           )}
           <button onClick={save} disabled={pending || !title.trim() || !slug}
-            className="self-start rounded-lg bg-black px-5 py-2.5 font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+            className="btn btn-primary self-start">
             {pending ? "Creating…" : "Create page (as draft)"}
           </button>
         </section>

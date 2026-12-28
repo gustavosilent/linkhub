@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Logo } from "@/components/Logo";
 import { Suspense } from "react";
 import { QuotaCountdown } from "@/components/QuotaCountdown";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -11,8 +12,8 @@ import { signInWithEmail, verifyEmailCode } from "./actions";
 
 export const metadata = { title: "Sign in · LinkHub" };
 
-const input = "rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
-const primary = "rounded-lg bg-black px-4 py-2 font-medium text-white dark:bg-white dark:text-black";
+const input = "input";
+const primary = "btn btn-primary";
 
 async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const sp = await searchParams;
@@ -68,7 +69,11 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
+      <Logo />
+      <div>
+        <h1 className="text-2xl font-bold">Sign in or sign up</h1>
+        <p className="muted">We email you a link. No password needed.</p>
+      </div>
       <Suspense fallback={<div className="h-28" aria-busy="true" />}>
         <LoginForm searchParams={searchParams} />
       </Suspense>

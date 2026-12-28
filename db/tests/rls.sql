@@ -122,8 +122,34 @@ set role app_user; set app.user_id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.fails('suspended owner cannot publish a new page', $$insert into public.pages (slug, title) values ('again','x')$$);
 reset role; reset app.user_id;
 
+-- ── sections and photos ──
+delete from public.suspended_users;
+set role app_user; set app.user_id = '00000000-0000-0000-0000-00000000000a';
+update public.links set section = 'Groups' where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.fails('over-long section rejected', $$update public.links set section = repeat('x', 41) where id = '20000000-0000-0000-0000-000000000001'$$);
+insert into public.photos (id, page_id, url) values
+  ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','https://abc123.public.blob.vercel-storage.com/page-images/00000000-0000-0000-0000-00000000000a/p-1.jpg');
+select pg_temp.fails('photo on a foreign host rejected', $$insert into public.photos (page_id, url) values ('10000000-0000-0000-0000-000000000001','https://evil.example/a.png')$$);
+select pg_temp.fails('A cannot add a photo to B page', $$insert into public.photos (page_id, url) values ('10000000-0000-0000-0000-000000000003','https://abc123.public.blob.vercel-storage.com/page-images/00000000-0000-0000-0000-00000000000a/p-2.jpg')$$);
+set app.user_id = '00000000-0000-0000-0000-00000000000b';
+delete from public.photos;
+set role app_anon; reset app.user_id;
+select pg_temp.expect('visitor sees a published photo (and B could not delete it)', (select count(*) from public.photos) = 1);
+select pg_temp.fails('visitor cannot add photos', $$insert into public.photos (page_id, url) values ('10000000-0000-0000-0000-000000000001','https://abc123.public.blob.vercel-storage.com/page-images/00000000-0000-0000-0000-00000000000a/p-3.jpg')$$);
+set role app_admin;
+update public.photos set removed_at = now();
+select pg_temp.fails('admin cannot rewrite a photo', $$update public.photos set caption = 'x'$$);
+set role app_anon;
+select pg_temp.expect('visitor does not see a removed photo', (select count(*) from public.photos) = 0);
+set role app_user; set app.user_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.fails('owner cannot restore a removed photo', $$update public.photos set removed_at = null$$);
+reset role; reset app.user_id;
+insert into public.photos (page_id, url) select '10000000-0000-0000-0000-000000000003', 'https://abc123.public.blob.vercel-storage.com/page-images/00000000-0000-0000-0000-00000000000b/'||g||'.jpg' from generate_series(1,24) g;
+select pg_temp.fails('25th photo rejected', $$insert into public.photos (page_id, url) values ('10000000-0000-0000-0000-000000000003','https://abc123.public.blob.vercel-storage.com/page-images/00000000-0000-0000-0000-00000000000b/x.jpg')$$);
+
 -- cascade
 delete from public.pages where slug = 'alice';
 select pg_temp.expect('deleting a root page cascades to releases, links and clicks',
-  (select count(*) from public.pages where slug='album-one') = 0 and (select count(*) from public.clicks) = 0);
+  (select count(*) from public.pages where slug='album-one') = 0 and (select count(*) from public.clicks) = 0
+  and (select count(*) from public.photos where page_id='10000000-0000-0000-0000-000000000001') = 0);
 \echo ALL RLS CHECKS PASSED

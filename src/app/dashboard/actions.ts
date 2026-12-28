@@ -4,12 +4,13 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { detectPlatform, normalizeUrl } from "@/lib/discovery/normalize";
+import { defaultLabel, detectPlatform, normalizeUrl } from "@/lib/discovery/normalize";
 import { PLATFORMS } from "@/lib/discovery/types";
 import { safeFetchBuffer } from "@/lib/discovery/ssrf";
 import { asUser, type Db } from "@/lib/db";
 import { isImportableImageHost, MAX_IMAGE_BYTES, sniffImage } from "@/lib/image";
 import { pageTag } from "@/lib/public-pages";
+import { groupBySection } from "@/lib/sections";
 import { childSlugSchema, rootSlugSchema } from "@/lib/slug";
 import { putPageImage, removePageImage } from "@/lib/storage";
 
@@ -177,6 +178,9 @@ export async function deletePage(pageId: string): Promise<void> {
     const { rows } = await db.query<{ background_url: string | null; profile_url: string | null }>(
       "select background_url, profile_url from pages where id = $1 or parent_id = $1", [pageId]);
     images.push(...rows.flatMap((r) => [r.background_url, r.profile_url]));
+    const photos = await db.query<{ url: string }>(
+      "select url from photos where page_id in (select id from pages where id = $1 or parent_id = $1)", [pageId]);
+    images.push(...photos.rows.map((r) => r.url));
     await db.query("delete from pages where id = $1 and owner_id = $2", [pageId, user.id]);
     return slug;
   });
@@ -186,19 +190,34 @@ export async function deletePage(pageId: string): Promise<void> {
   redirect("/dashboard");
 }
 
-const manualLink = z.object({
-  label: z.string().trim().min(1).max(80),
-  url: z.string().max(2048),
+const sectionName = z.string().trim().max(40).transform((s) => s || null);
+const linkForm = z.object({
+  label: z.string().trim().max(80),
+  url: z.string().trim().max(2048),
   platform: z.enum(PLATFORMS).or(z.literal("auto")).default("auto"),
+  section: sectionName,
 });
-const editorError = (pageId: string, msg: string) => `/dashboard/pages/${pageId}?error=${encodeURIComponent(msg)}`;
+const editorError = (pageId: string, msg: string) => `/dashboard/pages/${pageId}?error=${encodeURIComponent(msg)}#links`;
+
+/** Validates the add/edit link form. A missing name is filled in from the address; "https://" may be left out. */
+function readLinkForm(formData: FormData) {
+  const parsed = linkForm.safeParse({
+    label: formData.get("label") ?? "", url: formData.get("url"), platform: formData.get("platform") || "auto", section: formData.get("section") ?? "",
+  });
+  if (!parsed.success) return null;
+  const { url: raw, platform: chosen, section } = parsed.data;
+  const url = normalizeUrl(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+  if (!url) return null;
+  const platform = chosen === "auto" ? detectPlatform(url) : chosen;
+  return { url, platform, section, label: parsed.data.label || defaultLabel(platform, url).slice(0, 80) };
+}
+const BAD_LINK = "Enter a valid web address, such as example.com/page.";
 
 export async function addLink(pageId: string, formData: FormData): Promise<void> {
   const { user } = await requireUser();
   if (!uuid.safeParse(pageId).success) return;
-  const parsed = manualLink.safeParse({ label: formData.get("label"), url: formData.get("url"), platform: formData.get("platform") || "auto" });
-  const url = parsed.success ? normalizeUrl(parsed.data.url) : null;
-  if (!parsed.success || !url) redirect(editorError(pageId, "Enter a valid https:// link and a label."));
+  const link = readLinkForm(formData);
+  if (!link) redirect(editorError(pageId, BAD_LINK));
 
   let rootSlug: string | null = null;
   let failure: string | null = null;
@@ -207,9 +226,9 @@ export async function addLink(pageId: string, formData: FormData): Promise<void>
       const slug = await rootSlugOf(db, user.id, pageId);
       if (!slug) return null;
       await db.query(
-        `insert into links (page_id, label, url, platform, source, position)
-         values ($1, $2, $3, $4, 'manual', (select count(*) from links where page_id = $1))`,
-        [pageId, parsed.data.label, url, parsed.data.platform === "auto" ? detectPlatform(url) : parsed.data.platform]);
+        `insert into links (page_id, label, url, platform, section, source, position)
+         values ($1, $2, $3, $4, $5, 'manual', (select coalesce(max(position) + 1, 0) from links where page_id = $1))`,
+        [pageId, link.label, link.url, link.platform, link.section]);
       return slug;
     });
   } catch (e) {
@@ -219,6 +238,58 @@ export async function addLink(pageId: string, formData: FormData): Promise<void>
   if (!rootSlug) return;
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
+}
+
+/** Changes a link in place, so its click history and position are kept. */
+export async function updateLink(linkId: string, pageId: string, formData: FormData): Promise<void> {
+  const link = readLinkForm(formData);
+  if (!link) redirect(editorError(uuid.parse(pageId), BAD_LINK));
+  await changeLink(linkId, async (db) => {
+    await db.query(
+      "update links set label = $1, url = $2, platform = $3, section = $4, source = case when url = $2 then source else 'manual' end where id = $5",
+      [link.label, link.url, link.platform, link.section, linkId]);
+  });
+  redirect(`/dashboard/pages/${uuid.parse(pageId)}#links`); // closes the edit form
+}
+
+/** Runs a change on a page only if it belongs to the caller, then refreshes the affected caches. */
+async function changePage(pageId: string, change: (db: Db) => Promise<void>): Promise<void> {
+  const { user } = await requireUser();
+  if (!uuid.safeParse(pageId).success) return;
+  const rootSlug = await asUser(user.id, async (db) => {
+    const slug = await rootSlugOf(db, user.id, pageId);
+    if (slug) await change(db);
+    return slug;
+  });
+  if (!rootSlug) return;
+  updateTag(pageTag(rootSlug));
+  revalidatePath(`/dashboard/pages/${pageId}`);
+}
+
+const orderedLinks = async (db: Db, pageId: string) =>
+  (await db.query<{ id: string; section: string | null }>("select id, section from links where page_id = $1 order by position, created_at", [pageId])).rows;
+
+const renumber = (db: Db, table: "links" | "photos", ids: string[]) =>
+  db.query(`update ${table} t set position = o.n - 1 from unnest($1::uuid[]) with ordinality as o(id, n) where t.id = o.id`, [ids]);
+
+/** Renames a section heading; an empty name removes the heading and keeps its links. */
+export async function renameSection(pageId: string, name: string, formData: FormData): Promise<void> {
+  const next = sectionName.safeParse(formData.get("section") ?? "");
+  if (!next.success) return;
+  await changePage(pageId, async (db) => {
+    await db.query("update links set section = $1 where page_id = $2 and section = $3", [next.data, pageId, name]);
+  });
+}
+
+export async function moveSection(pageId: string, name: string, direction: "up" | "down"): Promise<void> {
+  await changePage(pageId, async (db) => {
+    const groups = groupBySection(await orderedLinks(db, pageId));
+    const i = groups.findIndex((g) => g.name === name);
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (i < 0 || !groups[j]?.name) return; // links without a heading always stay on top
+    [groups[i], groups[j]] = [groups[j], groups[i]];
+    await renumber(db, "links", groups.flatMap((g) => g.items.map((l) => l.id)));
+  });
 }
 
 interface OwnedLink { id: string; page_id: string; hidden: boolean; featured: boolean }
@@ -254,16 +325,20 @@ export async function deleteLink(linkId: string): Promise<void> {
   });
 }
 
+/** Swaps a link with its neighbour under the same heading. */
 export async function moveLink(linkId: string, direction: "up" | "down"): Promise<void> {
   await changeLink(linkId, async (db, link) => {
-    const { rows } = await db.query<{ id: string }>("select id from links where page_id = $1 order by position, created_at", [link.page_id]);
-    const ids = rows.map((r) => r.id);
-    const i = ids.indexOf(linkId);
-    const j = direction === "up" ? i - 1 : i + 1;
-    if (i < 0 || j < 0 || j >= ids.length) return;
+    const all = await orderedLinks(db, link.page_id);
+    const mine = all.find((l) => l.id === linkId);
+    if (!mine) return;
+    const peers = all.filter((l) => l.section === mine.section);
+    const other = peers[peers.indexOf(mine) + (direction === "up" ? -1 : 1)];
+    if (!other) return;
+    const ids = all.map((l) => l.id);
+    const i = ids.indexOf(mine.id);
+    const j = ids.indexOf(other.id);
     [ids[i], ids[j]] = [ids[j], ids[i]];
-    await db.query(
-      "update links l set position = o.n - 1 from unnest($1::uuid[]) with ordinality as o(id, n) where l.id = o.id", [ids]);
+    await renumber(db, "links", ids);
   });
 }
 
@@ -328,4 +403,59 @@ export async function toggleFeatured(linkId: string): Promise<void> {
       await db.query("update links set featured = true where id = $1", [linkId]);
     }
   });
+}
+
+const caption = z.string().trim().max(120).transform((s) => s || null);
+
+export async function addPhoto(pageId: string, formData: FormData): Promise<Result> {
+  const { user } = await requireUser();
+  if (!uuid.safeParse(pageId).success) return { ok: false, error: "Page not found." };
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "Choose an image first." };
+  if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: "Image is too large (max 4 MB)." };
+  const rootSlug = await asUser(user.id, (db) => rootSlugOf(db, user.id, pageId));
+  if (!rootSlug) return { ok: false, error: "Page not found." };
+
+  const stored = await storeImage(user.id, pageId, new Uint8Array(await file.arrayBuffer()));
+  if ("error" in stored) return { ok: false, error: stored.error };
+  try {
+    await asUser(user.id, (db) => db.query(
+      "insert into photos (page_id, url, position) values ($1, $2, (select coalesce(max(position) + 1, 0) from photos where page_id = $1))",
+      [pageId, stored.url]));
+  } catch (e) {
+    await removeStoredImage(user.id, stored.url);
+    return { ok: false, error: friendly(message(e)) };
+  }
+  updateTag(pageTag(rootSlug));
+  revalidatePath(`/dashboard/pages/${pageId}`);
+  return { ok: true };
+}
+
+export async function updatePhoto(pageId: string, photoId: string, formData: FormData): Promise<void> {
+  const text = caption.safeParse(formData.get("caption") ?? "");
+  if (!uuid.safeParse(photoId).success || !text.success) return;
+  await changePage(pageId, async (db) => {
+    await db.query("update photos set caption = $1 where id = $2 and page_id = $3", [text.data, photoId, pageId]);
+  });
+}
+
+export async function movePhoto(pageId: string, photoId: string, direction: "up" | "down"): Promise<void> {
+  await changePage(pageId, async (db) => {
+    const ids = (await db.query<{ id: string }>("select id from photos where page_id = $1 order by position, created_at", [pageId])).rows.map((r) => r.id);
+    const i = ids.indexOf(photoId);
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    await renumber(db, "photos", ids);
+  });
+}
+
+export async function deletePhoto(pageId: string, photoId: string): Promise<void> {
+  if (!uuid.safeParse(photoId).success) return;
+  const { user } = await requireUser();
+  let url: string | undefined;
+  await changePage(pageId, async (db) => {
+    url = (await db.query<{ url: string }>("delete from photos where id = $1 and page_id = $2 returning url", [photoId, pageId])).rows[0]?.url;
+  });
+  await removeStoredImage(user.id, url);
 }

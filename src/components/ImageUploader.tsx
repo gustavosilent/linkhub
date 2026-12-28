@@ -8,7 +8,7 @@ const SQUARE_SIDE = 1024;
 const SERVER_LIMIT = 4 * 1024 * 1024;
 
 /** Downscales big photos in the browser so uploads are small and fast. Falls back to the original file on any failure. */
-async function prepare(file: File, square: boolean): Promise<Blob> {
+export async function prepare(file: File, square: boolean): Promise<Blob> {
   try {
     if (!square && file.size <= 1.2 * 1024 * 1024 && file.type !== "image/png") return file;
     const bmp = await createImageBitmap(file);
@@ -33,7 +33,7 @@ async function prepare(file: File, square: boolean): Promise<Blob> {
 }
 
 const COPY = {
-  background: { id: "bg-file", alt: "Current background", empty: "No background yet (a colour gradient or your cover art is used)", hint: "JPG, PNG or WebP · landscape works best" },
+  background: { id: "bg-file", alt: "Current banner", empty: "No banner yet (a colour gradient is used)", hint: "JPG, PNG or WebP · landscape works best" },
   profile: { id: "profile-file", alt: "Current profile picture", empty: "No picture", hint: "JPG, PNG or WebP · cropped to a square from the centre" },
 } as const;
 
@@ -72,12 +72,12 @@ export function ImageUploader({ pageId, current, kind }: { pageId: string; curre
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={onPick} className="sr-only" id={copy.id} />
         <button type="button" disabled={pending} onClick={() => input.current?.click()}
-          className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+          className="btn btn-primary">
           {pending ? "Uploading…" : current ? "Replace image" : "Upload image"}
         </button>
         {current && (
           <button type="button" disabled={pending} onClick={() => start(async () => { await (square ? removeProfileImage : removeBackground)(pageId); })}
-            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">Remove</button>
+            className="btn btn-secondary">Remove</button>
         )}
         <span className="text-xs text-zinc-500">{copy.hint}</span>
       </div>

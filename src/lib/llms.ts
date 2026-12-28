@@ -5,7 +5,7 @@ export function llmsText(base: string, pages: { path: string; title: string }[])
   return [
     "# LinkHub",
     "",
-    "> Link-in-bio pages and smart links for musicians. Each page gathers an artist's or release's public streaming, store and social links.",
+    "> Link pages for people, groups and projects. Each page gathers public links, such as websites, social profiles, groups, shops, videos and music, plus optional photos.",
     "",
     "Page content is published by its owners and is not verified by LinkHub.",
     "",
