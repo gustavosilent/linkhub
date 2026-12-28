@@ -1,9 +1,8 @@
-import { Icon } from "@/components/Icon";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
 
-export const metadata = { title: "Analytics · LinkHub" };
+export const metadata = { title: "CLICKS — LINKHUB" };
 
 interface Stat { page_id: string; link_id: string; day: string; clicks: number }
 interface DeviceRow { device: string; clicks: number }
@@ -19,7 +18,6 @@ export default async function Analytics() {
     const { rows } = await db.query<Stat>(
       "select page_id, link_id, day::text as day, clicks::int as clicks from click_stats(30)",
     );
-    // RLS also exposes OTHER people's published links, so scope explicitly to the caller's pages.
     const { rows: links } = await db.query<{ id: string; label: string; platform: string; page_id: string }>(
       "select id, label, platform, page_id from links where page_id = any($1::uuid[])",
       [pages.map((p) => p.id)],
@@ -51,101 +49,91 @@ export default async function Analytics() {
   const days = [...byDay].sort((a, b) => a[0].localeCompare(b[0]));
   const maxDay = Math.max(1, ...days.map((d) => d[1]));
   const peakDay = days.reduce<[string, number] | null>((best, cur) => (!best || cur[1] > best[1] ? cur : best), null);
-  const topDevice = devices[0] ? devices[0].device : "—";
+  const topDevice = devices[0] ? devices[0].device.toUpperCase() : "—";
   const totalDeviceClicks = Math.max(1, devices.reduce((n, d) => n + d.clicks, 0));
 
   return (
-    <div className="flex flex-col gap-7">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="heading text-3xl font-extrabold">Analytics</h1>
-        <p className="muted flex flex-wrap items-center gap-1.5">
-          <Icon name="shield" size={14} className="text-[var(--teal)]" />
-          Last 30 days · privacy-first counts with zero IP addresses or cookies.
+    <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-2">
+        <p className="kicker">
+          <span className="text-[#FF2A1F]">02</span> / ANALYTICS · LAST 30 DAYS · ZERO COOKIES
         </p>
+        <h1 className="poster text-5xl sm:text-6xl">
+          CLICKS<span className="text-[#FF2A1F]">.</span>
+        </h1>
       </div>
 
-      {/* KPI Strip */}
-      <dl className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="card p-4">
-          <dt className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
-            <Icon name="activity" size={14} className="text-[var(--accent)]" /> 30-day clicks
-          </dt>
-          <dd className="mt-1.5 font-mono text-3xl font-bold tabular-nums">{total}</dd>
-        </div>
-        <div className="card p-4">
-          <dt className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
-            <Icon name="link" size={14} className="text-[var(--teal)]" /> Active links
-          </dt>
-          <dd className="mt-1.5 font-mono text-3xl font-bold tabular-nums">{byLink.size}</dd>
-        </div>
-        <div className="card p-4">
-          <dt className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
-            <Icon name="sparkles" size={14} className="text-amber-600 dark:text-amber-400" /> Peak day
-          </dt>
-          <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums">
-            {peakDay ? `${peakDay[1]} clicks` : "—"}
-          </dd>
-          {peakDay && <p className="font-mono text-[11px] text-[var(--ink-muted)]">{peakDay[0]}</p>}
-        </div>
-        <div className="card p-4">
-          <dt className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
-            <Icon name="globe" size={14} className="text-sky-600 dark:text-sky-400" /> Top device
-          </dt>
-          <dd className="mt-1.5 font-display text-2xl font-bold capitalize">{topDevice}</dd>
-        </div>
+      {/* Exposed 4-cell KPI Grid */}
+      <dl className="grid grid-cols-2 border border-[var(--line)] lg:grid-cols-4">
+        {[
+          ["01", "TOTAL CLICKS", total],
+          ["02", "ACTIVE LINKS", byLink.size],
+          ["03", "PEAK DAY", peakDay ? peakDay[1] : "—"],
+          ["04", "TOP DEVICE", topDevice],
+        ].map(([num, label, val], i) => (
+          <div
+            key={label}
+            className={`bg-[var(--surface)] p-5 ${
+              i < 3 ? "border-b border-[var(--line)] lg:border-r lg:border-b-0" : ""
+            } ${i === 0 || i === 2 ? "border-r" : ""}`}
+          >
+            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+              <span className="text-[#FF2A1F]">{num}</span> / {label}
+            </dt>
+            <dd className="mt-2 font-display text-4xl font-black uppercase tabular-nums text-[#F4F2EE]">
+              {val}
+            </dd>
+          </div>
+        ))}
       </dl>
 
-      {/* Daily Activity Bar Chart */}
-      <section aria-label="Clicks per day" className="card flex flex-col gap-4 p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="heading text-lg font-bold">Daily click trend</h2>
+      {/* Daily Trend */}
+      <section aria-label="Clicks per day" className="frame flex flex-col gap-5 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="kicker text-[#F4F2EE]">DAILY TREND</h2>
           {days.length > 0 && (
-            <span className="font-mono text-xs text-[var(--ink-muted)]">
+            <span className="font-mono text-[11px] text-[var(--ink-dim)]">
               {days[0][0]} → {days[days.length - 1][0]}
             </span>
           )}
         </div>
         {days.length === 0 ? (
-          <div className="card-muted p-8 text-center">
-            <p className="muted">No clicks recorded in the last 30 days. Share your LinkHub URL to see traffic appear here.</p>
-          </div>
+          <p className="muted py-8 text-center">NO CLICKS RECORDED.</p>
         ) : (
-          <div className="flex h-44 items-end gap-1.5 pt-2">
-            {days.map(([day, n]) => (
-              <div key={day} className="group flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${day}: ${n} clicks`}>
-                <span className="font-mono text-[10px] font-semibold text-[var(--ink-muted)] opacity-0 transition group-hover:opacity-100">
-                  {n}
-                </span>
+          <div className="flex h-44 items-end gap-1.5 border-b border-[var(--line)] pb-px">
+            {days.map(([day, n]) => {
+              const isPeak = peakDay && day === peakDay[0];
+              return (
                 <div
-                  className="w-full rounded-t-md bg-gradient-to-t from-[#e04f2f] to-[#f59e0b] transition group-hover:opacity-90"
-                  style={{ height: `${Math.max(6, (n / maxDay) * 85)}%` }}
+                  key={day}
+                  title={`${day}: ${n}`}
+                  className={`flex-1 transition ${isPeak ? "bg-[#FF2A1F]" : "bg-[#F4F2EE] hover:bg-[#FF2A1F]"}`}
+                  style={{ height: `${Math.max(5, (n / maxDay) * 100)}%` }}
                 />
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Device + Country Breakdown */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="card flex flex-col gap-3 p-5">
-          <h2 className="heading text-lg font-bold">By device</h2>
+      {/* Device + Country */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className="frame flex flex-col gap-4 p-6">
+          <h2 className="kicker text-[#F4F2EE]">BY DEVICE</h2>
           {devices.length === 0 ? (
-            <p className="muted">No device data yet.</p>
+            <p className="muted">—</p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3.5">
               {devices.map((d) => {
                 const pct = Math.round((d.clicks / totalDeviceClicks) * 100);
                 return (
-                  <li key={d.device} className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-semibold capitalize">{d.device}</span>
-                      <span className="font-mono text-xs text-[var(--ink-muted)]">
-                        {d.clicks} ({pct}%)
-                      </span>
+                  <li key={d.device} className="flex flex-col gap-1.5">
+                    <div className="flex justify-between font-mono text-xs uppercase">
+                      <span className="font-semibold text-[#F4F2EE]">{d.device}</span>
+                      <span className="text-[var(--ink-muted)]">{d.clicks} [{pct}%]</span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]">
-                      <div className="h-full rounded-full bg-[var(--teal)]" style={{ width: `${pct}%` }} />
+                    <div className="h-[3px] w-full bg-[var(--surface-2)]">
+                      <div className="h-full bg-[#F4F2EE]" style={{ width: `${pct}%` }} />
                     </div>
                   </li>
                 );
@@ -154,21 +142,16 @@ export default async function Analytics() {
           )}
         </section>
 
-        <section className="card flex flex-col gap-3 p-5">
-          <h2 className="heading text-lg font-bold">Top countries</h2>
+        <section className="frame flex flex-col gap-4 p-6">
+          <h2 className="kicker text-[#F4F2EE]">TOP COUNTRIES</h2>
           {countries.length === 0 ? (
-            <p className="muted">No country breakdown yet.</p>
+            <p className="muted">—</p>
           ) : (
             <ul className="flex flex-wrap gap-2">
               {countries.map((c) => (
-                <li
-                  key={c.country}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
-                >
-                  <span className="font-mono font-bold">{c.country}</span>
-                  <span className="rounded-full bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-xs text-[var(--ink-muted)]">
-                    {c.clicks}
-                  </span>
+                <li key={c.country} className="border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 font-mono text-xs">
+                  <span className="font-bold text-[#F4F2EE]">{c.country}</span>
+                  <span className="ml-2 text-[var(--ink-muted)]">[{c.clicks}]</span>
                 </li>
               ))}
             </ul>
@@ -176,46 +159,42 @@ export default async function Analytics() {
         </section>
       </div>
 
-      {/* Top Links Table */}
-      <section className="card flex flex-col gap-4 p-5 sm:p-6">
-        <h2 className="heading text-lg font-bold">Top performing links</h2>
+      {/* Top Links */}
+      <section className="flex flex-col gap-3">
+        <h2 className="kicker border-b border-[var(--line)] pb-2.5 text-[#F4F2EE]">TOP LINKS</h2>
         {top.length === 0 ? (
-          <p className="muted">No link clicks yet.</p>
+          <p className="muted py-4">NO LINK CLICKS YET.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[440px] text-sm">
-              <thead className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--ink-muted)]">
+            <table className="w-full min-w-[460px] font-mono text-xs">
+              <thead className="border-b border-[var(--line)] text-left text-[10px] uppercase tracking-[0.14em] text-[var(--ink-dim)]">
                 <tr>
-                  <th className="pb-2.5 font-semibold">Link</th>
-                  <th className="pb-2.5 font-semibold">Hub</th>
-                  <th className="pb-2.5 text-right font-semibold">Clicks</th>
+                  <th className="py-2.5 font-semibold">LINK</th>
+                  <th className="py-2.5 font-semibold">HUB</th>
+                  <th className="py-2.5 text-right font-semibold">CLICKS</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--line)]">
                 {top.map(([id, n]) => {
                   const l = linkInfo.get(id);
                   const pct = Math.max(4, Math.round((n / maxLinkClicks) * 100));
                   return (
-                    <tr key={id} className="border-b border-[var(--border)]/60 last:border-0">
+                    <tr key={id}>
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-3">
-                          <PlatformIcon platform={l?.platform ?? "other"} size={30} />
+                          <PlatformIcon platform={l?.platform ?? "other"} size={28} />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-semibold">{l?.label ?? "(deleted link)"}</p>
-                            <div className="mt-1 h-1.5 w-full max-w-44 overflow-hidden rounded-full bg-[var(--surface-muted)]">
-                              <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
+                            <p className="truncate font-semibold text-[#F4F2EE]">{l?.label ?? "(DELETED)"}</p>
+                            <div className="mt-1 h-[2px] w-full max-w-48 bg-[var(--surface-2)]">
+                              <div className="h-full bg-[#FF2A1F]" style={{ width: `${pct}%` }} />
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 pr-4">
-                        {l && (
-                          <span className="chip bg-[var(--surface-muted)] text-[var(--ink-muted)]">
-                            {pageTitle.get(l.page_id) ?? ""}
-                          </span>
-                        )}
+                      <td className="py-3 pr-4 text-[var(--ink-muted)]">
+                        {l ? pageTitle.get(l.page_id) ?? "" : ""}
                       </td>
-                      <td className="py-3 text-right font-mono text-sm font-bold tabular-nums">{n}</td>
+                      <td className="py-3 text-right text-sm font-bold tabular-nums text-[#F4F2EE]">{n}</td>
                     </tr>
                   );
                 })}

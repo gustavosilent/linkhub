@@ -15,10 +15,7 @@ export interface ComposerLink {
   section: string | null;
 }
 
-/**
- * Smart link composer with live platform detection, auto-suggested category,
- * one-click category chips, and grouped icon override dropdown.
- */
+/** Sharp Swiss link composer with live platform detection and one-click categories. */
 export function LinkComposer({
   action,
   link,
@@ -40,7 +37,11 @@ export function LinkComposer({
   const [section, setSection] = useState(link?.section ?? "");
   const [sectionTouched, setSectionTouched] = useState(Boolean(link?.section));
   const [showCustom, setShowCustom] = useState(
-    Boolean(link?.section && !LINK_CATEGORIES.some((c) => c.name.toLowerCase() === link.section?.toLowerCase()) && !existingSections.includes(link.section)),
+    Boolean(
+      link?.section &&
+        !LINK_CATEGORIES.some((c) => c.name.toLowerCase() === link.section?.toLowerCase()) &&
+        !existingSections.includes(link.section),
+    ),
   );
 
   const detected: Platform = url.trim().length >= 4 ? detectPlatform(url) : "other";
@@ -48,7 +49,6 @@ export function LinkComposer({
     platformChoice === "auto" ? detected : (platformChoice as Platform);
   const suggestedCategory = categoryForPlatform(effectivePlatform);
 
-  // Deduplicate any custom user sections that aren't already in LINK_CATEGORIES
   const curatedNames = new Set(LINK_CATEGORIES.map((c) => c.name.toLowerCase()));
   const customExisting = existingSections.filter((s) => !curatedNames.has(s.toLowerCase()));
 
@@ -69,51 +69,49 @@ export function LinkComposer({
 
   return (
     <form id={id} action={action} className="flex flex-col gap-4">
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <div className="sm:col-span-2 flex flex-col gap-1.5">
-          <label className="label">
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              <span>Web address (URL)</span>
-              {url.trim().length >= 4 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
-                  <PlatformIcon platform={effectivePlatform} size={18} />
-                  <span>{PLATFORM_LABELS[effectivePlatform]}</span>
-                  {suggestedCategory && (
-                    <span className="text-[var(--ink-muted)]">· {suggestedCategory.name}</span>
-                  )}
-                </span>
-              )}
-            </span>
-            <input
-              name="url"
-              value={url}
-              onChange={(e) => handleUrlChange(e.target.value)}
-              placeholder="spotify.com/artist/…, github.com/…, figma.com/…, or any website"
-              required
-              maxLength={2048}
-              inputMode="url"
-              autoCapitalize="none"
-              className="input font-mono text-xs sm:text-sm"
-            />
-          </label>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="label sm:col-span-2">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>URL</span>
+            {url.trim().length >= 4 && (
+              <span className="inline-flex items-center gap-1.5 border border-[var(--line-strong)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#F4F2EE]">
+                <PlatformIcon platform={effectivePlatform} size={16} />
+                <span>{PLATFORM_LABELS[effectivePlatform]}</span>
+                {suggestedCategory && (
+                  <span className="text-[#FF2A1F]">/ {suggestedCategory.name}</span>
+                )}
+              </span>
+            )}
+          </span>
+          <input
+            name="url"
+            value={url}
+            onChange={(e) => handleUrlChange(e.target.value)}
+            placeholder="HTTPS://GITHUB.COM/YOU OR ANY URL"
+            required
+            maxLength={2048}
+            inputMode="url"
+            autoCapitalize="none"
+            className="input"
+          />
+        </label>
 
         <label className="label">
           <span>
-            Link label <span className="text-xs font-normal text-[var(--ink-muted)]">(optional)</span>
+            LABEL <span className="font-normal text-[var(--ink-dim)]">(AUTO IF EMPTY)</span>
           </span>
           <input
             name="label"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Auto-filled from the address if left blank"
+            placeholder="NAME"
             maxLength={80}
             className="input"
           />
         </label>
 
         <label className="label">
-          Platform icon
+          ICON
           <select
             name="platform"
             value={platformChoice}
@@ -121,10 +119,10 @@ export function LinkComposer({
             className="input"
           >
             <option value="auto">
-              Auto-detect ({url.trim().length >= 4 ? PLATFORM_LABELS[detected] : "recommended"})
+              AUTO ({url.trim().length >= 4 ? PLATFORM_LABELS[detected].toUpperCase() : "DETECT"})
             </option>
             {PLATFORM_GROUPS.map((group) => (
-              <optgroup key={group.label} label={group.label}>
+              <optgroup key={group.label} label={group.label.toUpperCase()}>
                 {group.platforms.map((p) => (
                   <option key={p} value={p}>
                     {PLATFORM_LABELS[p]}
@@ -136,16 +134,11 @@ export function LinkComposer({
         </label>
       </div>
 
-      {/* One-click Category selector */}
+      {/* Category selector */}
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-[var(--ink)]">Category</span>
-          {!sectionTouched && suggestedCategory && url.trim().length >= 4 && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--teal)]">
-              <Icon name="sparkles" size={12} /> Auto-matched to {suggestedCategory.name}
-            </span>
-          )}
-        </div>
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+          CATEGORY
+        </span>
 
         <input type="hidden" name="section" value={section} />
 
@@ -158,13 +151,13 @@ export function LinkComposer({
                 type="button"
                 onClick={() => pickCategory(c.name)}
                 aria-pressed={active}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
                   active
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                    ? "border-[#F4F2EE] bg-[#F4F2EE] text-[#080808]"
+                    : "border-[var(--line)] bg-transparent text-[var(--ink-muted)] hover:border-[var(--line-strong)] hover:text-[#F4F2EE]"
                 }`}
               >
-                <Icon name={c.icon} size={13} />
+                <Icon name={c.icon} size={11} />
                 {c.name}
               </button>
             );
@@ -178,13 +171,12 @@ export function LinkComposer({
                 type="button"
                 onClick={() => pickCategory(sec)}
                 aria-pressed={active}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
                   active
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                    ? "border-[#F4F2EE] bg-[#F4F2EE] text-[#080808]"
+                    : "border-[var(--line)] bg-transparent text-[var(--ink-muted)] hover:border-[var(--line-strong)] hover:text-[#F4F2EE]"
                 }`}
               >
-                <Icon name="link" size={12} />
                 {sec}
               </button>
             );
@@ -198,13 +190,13 @@ export function LinkComposer({
               setSection("");
             }}
             aria-pressed={!showCustom && section === ""}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center border px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
               !showCustom && section === ""
-                ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]"
-                : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                ? "border-[#FF2A1F] bg-[#FF2A1F] text-[#F4F2EE]"
+                : "border-[var(--line)] bg-transparent text-[var(--ink-muted)] hover:border-[var(--line-strong)] hover:text-[#F4F2EE]"
             }`}
           >
-            Uncategorized
+            NONE
           </button>
 
           <button
@@ -214,13 +206,13 @@ export function LinkComposer({
               setShowCustom(true);
             }}
             aria-pressed={showCustom}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex cursor-pointer items-center border border-dashed px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
               showCustom
-                ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                : "border-dashed border-[var(--border-strong)] bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                ? "border-[#F4F2EE] bg-[#F4F2EE] text-[#080808]"
+                : "border-[var(--line-strong)] bg-transparent text-[var(--ink-muted)] hover:text-[#F4F2EE]"
             }`}
           >
-            <Icon name="plus" size={12} /> Custom…
+            + CUSTOM
           </button>
         </div>
 
@@ -230,14 +222,14 @@ export function LinkComposer({
             value={section}
             onChange={(e) => setSection(e.target.value)}
             maxLength={40}
-            placeholder="Type your custom category heading (e.g. Press Kit)"
+            placeholder="CUSTOM CATEGORY NAME"
             aria-label="Custom category name"
-            className="input mt-1 max-w-sm"
+            className="input mt-1 max-w-xs"
           />
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 pt-1">
+      <div className="pt-1">
         <SubmitButton className="btn btn-primary" pendingText={pendingText}>
           {submitLabel}
         </SubmitButton>

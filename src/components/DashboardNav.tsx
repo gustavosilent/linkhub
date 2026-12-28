@@ -2,18 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Icon, type IconName } from "@/components/Icon";
 
-const ITEMS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
-  { href: "/dashboard", label: "My Hub", icon: "layers", match: (p) => p === "/dashboard" || p.startsWith("/dashboard/pages") },
-  { href: "/dashboard/analytics", label: "Analytics", icon: "chart", match: (p) => p.startsWith("/dashboard/analytics") },
-  { href: "/dashboard/account", label: "Account", icon: "sliders", match: (p) => p.startsWith("/dashboard/account") },
+const ITEMS = [
+  { href: "/dashboard", num: "01", label: "HUB", match: (p: string) => p === "/dashboard" || p.startsWith("/dashboard/pages") },
+  { href: "/dashboard/analytics", num: "02", label: "CLICKS", match: (p: string) => p.startsWith("/dashboard/analytics") },
+  { href: "/dashboard/account", num: "03", label: "ACCOUNT", match: (p: string) => p.startsWith("/dashboard/account") },
 ];
 
 export function DashboardNav() {
   const pathname = usePathname();
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex h-full items-center gap-4 sm:gap-6">
       {ITEMS.map((item) => {
         const active = item.match(pathname);
         return (
@@ -21,19 +20,22 @@ export function DashboardNav() {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+            className={`inline-flex h-full items-center gap-1.5 border-b-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] transition ${
               active
-                ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                : "text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                ? "border-[#FF2A1F] text-[#F4F2EE]"
+                : "border-transparent text-[var(--ink-muted)] hover:text-[#F4F2EE]"
             }`}
           >
-            <Icon name={item.icon} size={15} />
+            <span className={active ? "text-[#FF2A1F]" : "text-[var(--ink-dim)]"}>{item.num}</span>
             <span className="hidden sm:inline">{item.label}</span>
           </Link>
         );
       })}
-      <Link href="/dashboard/new" className="btn btn-primary btn-sm ml-1 hidden sm:inline-flex">
-        <Icon name="plus" size={14} /> New Hub
+      <Link
+        href="/dashboard/new"
+        className="hidden border border-[var(--line-strong)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F4F2EE] transition hover:border-[#F4F2EE] hover:bg-[#F4F2EE] hover:text-[#080808] sm:inline-flex"
+      >
+        + NEW
       </Link>
     </div>
   );

@@ -1,10 +1,9 @@
-import { Icon } from "@/components/Icon";
 import { SubmitButton } from "@/components/SubmitButton";
 import { requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
 import { deleteAccount } from "./actions";
 
-export const metadata = { title: "Account · LinkHub" };
+export const metadata = { title: "ACCOUNT — LINKHUB" };
 
 export default async function Account({ searchParams }: PageProps<"/dashboard/account">) {
   const sp = await searchParams;
@@ -22,63 +21,43 @@ export default async function Account({ searchParams }: PageProps<"/dashboard/ac
   });
 
   return (
-    <div className="flex flex-col gap-7">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="heading text-3xl font-extrabold">Account</h1>
-        <p className="muted">Your sign-in identity and stored hub data.</p>
+    <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-2">
+        <p className="kicker">
+          <span className="text-[#FF2A1F]">03</span> / ACCOUNT
+        </p>
+        <h1 className="poster text-5xl sm:text-6xl">
+          {user.email}
+        </h1>
+        <p className="kicker">PASSWORDLESS EMAIL LOGIN</p>
       </div>
 
-      <section className="card flex flex-col gap-5 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-              <Icon name="mail" size={22} />
-            </span>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Signed in email</p>
-              <p className="font-mono text-sm font-semibold sm:text-base">{user.email}</p>
-            </div>
+      <dl className="grid grid-cols-3 border border-[var(--line)]">
+        {[
+          ["HUBS", summary.hubs],
+          ["LINKS", summary.links],
+          ["PHOTOS", summary.photos],
+        ].map(([label, val], i) => (
+          <div key={label} className={`bg-[var(--surface)] p-5 ${i < 2 ? "border-r border-[var(--line)]" : ""}`}>
+            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">{label}</dt>
+            <dd className="mt-2 font-display text-4xl font-black tabular-nums">{val}</dd>
           </div>
-          <span className="chip bg-[var(--teal-soft)] text-[var(--teal)]">
-            <Icon name="shield" size={12} /> Passwordless email link
-          </span>
-        </div>
+        ))}
+      </dl>
 
-        <dl className="grid grid-cols-3 gap-3 border-t border-[var(--border)] pt-5">
-          <div className="rounded-xl bg-[var(--bg)] p-3">
-            <dt className="text-xs font-medium text-[var(--ink-muted)]">Hubs &amp; pages</dt>
-            <dd className="mt-0.5 font-mono text-2xl font-bold tabular-nums">{summary.hubs}</dd>
-          </div>
-          <div className="rounded-xl bg-[var(--bg)] p-3">
-            <dt className="text-xs font-medium text-[var(--ink-muted)]">Links</dt>
-            <dd className="mt-0.5 font-mono text-2xl font-bold tabular-nums">{summary.links}</dd>
-          </div>
-          <div className="rounded-xl bg-[var(--bg)] p-3">
-            <dt className="text-xs font-medium text-[var(--ink-muted)]">Photos</dt>
-            <dd className="mt-0.5 font-mono text-2xl font-bold tabular-nums">{summary.photos}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="rounded-2xl border border-red-300/60 bg-[var(--danger-soft)]/35 p-5 sm:p-6">
-        <form action={deleteAccount} className="flex max-w-md flex-col gap-3">
-          <h2 className="heading flex items-center gap-2 text-lg font-bold text-[var(--danger)]">
-            <Icon name="alert" size={18} /> Danger zone — delete account
-          </h2>
-          <p className="text-sm text-[var(--ink-muted)]">
-            This permanently removes your account, hubs, links, uploaded photos, and click counts. It cannot be undone.
+      <section className="border border-[#FF2A1F]/70 bg-[#FF2A1F]/5 p-6">
+        <form action={deleteAccount} className="flex max-w-md flex-col gap-4">
+          <h2 className="kicker font-bold text-[#FF2A1F]">DELETE ACCOUNT</h2>
+          <p className="font-mono text-xs text-[var(--ink-muted)]">
+            Permanently deletes your hubs, links, photos, and clicks. Irreversible.
           </p>
-          <label htmlFor="confirm" className="label mt-1">
-            Type DELETE in capitals to confirm
-            <input id="confirm" name="confirm" required autoComplete="off" placeholder="DELETE" className="input font-mono" />
+          <label htmlFor="confirm" className="label">
+            TYPE DELETE TO CONFIRM
+            <input id="confirm" name="confirm" required autoComplete="off" placeholder="DELETE" className="input" />
           </label>
-          {sp.error && (
-            <p role="alert" className="text-sm font-medium text-[var(--danger)]">
-              Type DELETE exactly, in capitals.
-            </p>
-          )}
-          <SubmitButton className="btn btn-danger mt-1 self-start" pendingText="Deleting account…">
-            Delete my account
+          {sp.error && <p role="alert" className="font-mono text-xs text-[#FF2A1F]">TYPE DELETE IN CAPITALS.</p>}
+          <SubmitButton className="btn btn-danger self-start" pendingText="DELETING…">
+            DELETE ACCOUNT
           </SubmitButton>
         </form>
       </section>

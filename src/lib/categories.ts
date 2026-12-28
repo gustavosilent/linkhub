@@ -12,15 +12,15 @@ export interface LinkCategory {
   platforms: Platform[];
 }
 
-/** Curated, browser-safe categories used for smart link grouping, pictograms, and filters. */
+/** Curated Swiss categories for link grouping, pictograms, and filtering. */
 export const LINK_CATEGORIES: LinkCategory[] = [
   {
     id: "projects",
     name: "Projects",
     icon: "projects",
-    accentBg: "bg-sky-500/12",
-    accentText: "text-sky-700 dark:text-sky-300",
-    description: "Apps, repos, portfolios, designs, and launches.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Apps, repos, portfolios, designs.",
     keywords: ["project", "work", "portfolio", "app", "code", "dev", "build", "product", "design", "site", "web"],
     platforms: ["github", "figma", "dribbble", "behance", "notion", "vercel", "producthunt", "portfolio", "website"],
   },
@@ -28,9 +28,9 @@ export const LINK_CATEGORIES: LinkCategory[] = [
     id: "music",
     name: "Music",
     icon: "music",
-    accentBg: "bg-emerald-500/12",
-    accentText: "text-emerald-700 dark:text-emerald-300",
-    description: "Streaming, releases, podcasts, and audio mixes.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Streaming, releases, podcasts.",
     keywords: ["music", "audio", "song", "album", "track", "listen", "podcast", "sound", "beat", "mix", "release"],
     platforms: [
       "spotify", "apple_music", "youtube_music", "bandcamp", "soundcloud",
@@ -41,9 +41,9 @@ export const LINK_CATEGORIES: LinkCategory[] = [
     id: "social",
     name: "Social",
     icon: "social",
-    accentBg: "bg-rose-500/12",
-    accentText: "text-rose-700 dark:text-rose-300",
-    description: "Profiles across social networks and updates.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Profiles and feeds.",
     keywords: ["social", "follow", "profile", "network", "connect", "feed", "update"],
     platforms: ["instagram", "tiktok", "x", "threads", "bluesky", "facebook", "linkedin", "pinterest"],
   },
@@ -51,9 +51,9 @@ export const LINK_CATEGORIES: LinkCategory[] = [
     id: "video",
     name: "Video & Live",
     icon: "video",
-    accentBg: "bg-red-500/12",
-    accentText: "text-red-700 dark:text-red-300",
-    description: "Channels, streams, reels, and film clips.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Channels, streams, films.",
     keywords: ["video", "watch", "stream", "live", "film", "clip", "channel", "vlog"],
     platforms: ["youtube", "twitch", "vimeo", "video"],
   },
@@ -61,9 +61,9 @@ export const LINK_CATEGORIES: LinkCategory[] = [
     id: "community",
     name: "Community",
     icon: "community",
-    accentBg: "bg-indigo-500/12",
-    accentText: "text-indigo-700 dark:text-indigo-300",
-    description: "Servers, chats, forums, and fan clubs.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Servers, chats, forums.",
     keywords: ["community", "group", "club", "chat", "server", "forum", "member", "crew", "team"],
     platforms: ["discord", "telegram", "whatsapp", "reddit", "group"],
   },
@@ -71,9 +71,9 @@ export const LINK_CATEGORIES: LinkCategory[] = [
     id: "shop",
     name: "Shop & Support",
     icon: "shop",
-    accentBg: "bg-amber-500/14",
-    accentText: "text-amber-800 dark:text-amber-300",
-    description: "Stores, digital goods, merch, and tips.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Stores, merch, tips.",
     keywords: ["shop", "store", "merch", "buy", "support", "tip", "sponsor", "donate", "patreon", "coffee"],
     platforms: ["shopify", "gumroad", "etsy", "patreon", "kofi", "buymeacoffee", "shop"],
   },
@@ -81,9 +81,9 @@ export const LINK_CATEGORIES: LinkCategory[] = [
     id: "writing",
     name: "Writing",
     icon: "writing",
-    accentBg: "bg-slate-500/12",
-    accentText: "text-slate-700 dark:text-slate-300",
-    description: "Newsletters, essays, blogs, and notes.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Newsletters, essays, notes.",
     keywords: ["write", "writing", "blog", "article", "essay", "newsletter", "note", "read", "press", "journal"],
     platforms: ["substack", "medium", "article"],
   },
@@ -91,9 +91,9 @@ export const LINK_CATEGORIES: LinkCategory[] = [
     id: "events",
     name: "Events & Photos",
     icon: "events",
-    accentBg: "bg-teal-500/12",
-    accentText: "text-teal-700 dark:text-teal-300",
-    description: "Shows, meetups, bookings, and photo albums.",
+    accentBg: "bg-[#141414]",
+    accentText: "text-[#F4F2EE]",
+    description: "Shows, bookings, albums.",
     keywords: ["event", "show", "tour", "gig", "meetup", "ticket", "book", "calendar", "photo", "gallery", "pic"],
     platforms: ["eventbrite", "meetup", "calendly", "event", "google_photos", "flickr", "photos"],
   },
@@ -111,7 +111,7 @@ export function categoryForPlatform(platform: Platform): LinkCategory | null {
   return PLATFORM_TO_CATEGORY.get(platform) ?? null;
 }
 
-/** Matches a user-written section heading (exact or keyword) to a curated category for icons and accents. */
+/** Matches a user-written section heading (exact or word-boundary keyword) to a curated category. */
 export function matchCategoryByName(section: string | null | undefined): LinkCategory | null {
   if (!section) return null;
   const lower = section.trim().toLowerCase();

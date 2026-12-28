@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 
 export function CopyLinkButton({
   value,
-  label = "Copy link",
+  label = "COPY URL",
   className = "btn btn-secondary btn-sm",
 }: {
   value: string;
@@ -20,7 +20,6 @@ export function CopyLinkButton({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback for older or restricted contexts
       const el = document.createElement("textarea");
       el.value = value;
       el.style.position = "fixed";
@@ -39,8 +38,8 @@ export function CopyLinkButton({
 
   return (
     <button type="button" onClick={onCopy} className={className} aria-live="polite">
-      <Icon name={copied ? "check" : "copy"} size={14} className={copied ? "text-[var(--teal)]" : undefined} />
-      <span>{copied ? "Copied!" : label}</span>
+      <Icon name={copied ? "check" : "copy"} size={12} className={copied ? "text-[#22C55E]" : undefined} />
+      <span>{copied ? "COPIED" : label}</span>
     </button>
   );
 }

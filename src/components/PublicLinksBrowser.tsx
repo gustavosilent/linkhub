@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { matchCategoryByName } from "@/lib/categories";
 import { PLATFORM_LABELS, type Platform } from "@/lib/discovery/types";
 import type { PublicLink } from "@/lib/public-pages";
 
@@ -14,7 +13,7 @@ export interface PublicLinkGroup {
 
 const platformName = (p: string) => PLATFORM_LABELS[p as Platform] ?? "Link";
 
-/** Progressive category filter + categorized link rows. Keeps plain <a> tags to /r/[id] for click tracking. */
+/** Sharp Swiss category filter + flat hairline link index. Plain <a> tags to /r/[id] preserve click tracking. */
 export function PublicLinksBrowser({ groups }: { groups: PublicLinkGroup[] }) {
   const named = groups.filter((g) => g.name !== null);
   const showFilter = named.length >= 2;
@@ -24,29 +23,28 @@ export function PublicLinksBrowser({ groups }: { groups: PublicLinkGroup[] }) {
   const totalCount = groups.reduce((n, g) => n + g.items.length, 0);
 
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-col gap-8">
       {showFilter && (
         <div
           role="tablist"
           aria-label="Filter links by category"
-          className="flex w-full flex-wrap items-center justify-center gap-1.5 pb-1"
+          className="flex w-full flex-wrap gap-1.5 border-b border-[var(--line)] pb-4"
         >
           <button
             role="tab"
             type="button"
             aria-selected={selected === "__all"}
             onClick={() => setSelected("__all")}
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`cursor-pointer border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition ${
               selected === "__all"
-                ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)] shadow-xs"
-                : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                ? "border-[#F4F2EE] bg-[#F4F2EE] text-[#080808]"
+                : "border-[var(--line)] bg-transparent text-[var(--ink-muted)] hover:border-[var(--line-strong)] hover:text-[#F4F2EE]"
             }`}
           >
-            All <span className="font-mono opacity-70">{totalCount}</span>
+            ALL [{totalCount}]
           </button>
           {named.map((g) => {
             const name = g.name!;
-            const cat = matchCategoryByName(name);
             const active = selected === name;
             return (
               <button
@@ -55,59 +53,57 @@ export function PublicLinksBrowser({ groups }: { groups: PublicLinkGroup[] }) {
                 type="button"
                 aria-selected={active}
                 onClick={() => setSelected(name)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`cursor-pointer border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition ${
                   active
-                    ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                    ? "border-[#F4F2EE] bg-[#F4F2EE] text-[#080808]"
+                    : "border-[var(--line)] bg-transparent text-[var(--ink-muted)] hover:border-[var(--line-strong)] hover:text-[#F4F2EE]"
                 }`}
               >
-                <Icon name={cat?.icon ?? "layers"} size={13} />
-                <span>{name}</span>
-                <span className="font-mono opacity-70">{g.items.length}</span>
+                {name} [{g.items.length}]
               </button>
             );
           })}
         </div>
       )}
 
-      {visible.map((g) => {
-        const cat = matchCategoryByName(g.name);
-        return (
-          <section key={g.name ?? "__ungrouped"} className="flex w-full flex-col gap-3">
-            {g.name && (
-              <div className="flex items-center justify-center gap-2">
-                <span
-                  className={`chip px-3 py-1 ${cat ? `${cat.accentBg} ${cat.accentText}` : "bg-[var(--surface-muted)] text-[var(--ink-muted)]"}`}
+      {visible.map((g, gi) => (
+        <section key={g.name ?? "__ungrouped"} className="flex w-full flex-col">
+          {g.name && (
+            <h2 className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#F4F2EE]">
+              <span className="text-[#FF2A1F]">{String(gi + 1).padStart(2, "0")}</span>
+              <span className="mx-1.5 text-[var(--ink-dim)]">/</span>
+              {g.name}
+            </h2>
+          )}
+          <ul className="border-t border-[var(--line)]">
+            {g.items.map((l) => (
+              <li key={l.id} className="border-b border-[var(--line)]">
+                {/* Plain anchor on purpose: /r/[id] is a click-logging redirect and must not be prefetched. */}
+                <a
+                  href={`/r/${l.id}`}
+                  rel="noopener noreferrer"
+                  className="group flex w-full items-center gap-4 py-3 text-left transition hover:bg-[var(--surface-2)] focus-visible:outline-1 focus-visible:outline-[#FF2A1F] sm:px-2"
                 >
-                  <Icon name={cat?.icon ?? "layers"} size={12} />
-                  <span className="uppercase tracking-widest">{g.name}</span>
-                </span>
-              </div>
-            )}
-            <ul className="flex flex-col gap-2.5">
-              {g.items.map((l) => (
-                <li key={l.id}>
-                  {/* Plain anchor on purpose: /r/[id] is a click-logging redirect and must not be prefetched. */}
-                  <a
-                    href={`/r/${l.id}`}
-                    rel="noopener noreferrer"
-                    className="group card flex w-full items-center gap-3.5 p-2.5 pr-4 text-left transition duration-150 hover:-translate-y-0.5 hover:border-[var(--accent)]/45 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                  >
-                    <PlatformIcon platform={l.platform} size={44} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-[var(--ink)]">{l.label}</span>
-                      <span className="block truncate text-xs text-[var(--ink-muted)]">{platformName(l.platform)}</span>
+                  <PlatformIcon platform={l.platform} size={38} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-mono text-sm font-semibold text-[#F4F2EE] transition group-hover:text-white">
+                      {l.label}
                     </span>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--ink-muted)] transition group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
-                      <Icon name="arrowUpRight" size={16} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <span className="block truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-dim)]">
+                      {platformName(l.platform)}
                     </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+                  </span>
+                  <Icon
+                    name="arrowUpRight"
+                    size={16}
+                    className="shrink-0 text-[var(--ink-muted)] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#FF2A1F]"
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
