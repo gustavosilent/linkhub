@@ -32,6 +32,8 @@ Set in Vercel → Settings → Environment Variables (and `.env.local` for devel
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob store | Background image uploads |
 | `BLOB_PUBLIC_HOST` | Vercel Blob store | `<store>.public.blob.vercel-storage.com`, used by Next/Image (build time) |
 | `NEXT_PUBLIC_SITE_URL` | you | Deployed base URL (sign-in links, OG tags) |
+| `ADMIN_PASSWORD` | you (16+ characters, from a password manager) | Unlocks `/admin`. Admin is off without it |
+| `CONTACT_EMAIL` | you | Shown on `/privacy` and used by the "Report" link (read at build time) |
 | `NEXT_PUBLIC_EMAIL_CODE_LOGIN` | optional | `1` adds a typed code to the sign-in email |
 | `MUSICBRAINZ_USER_AGENT` | you | Required by MusicBrainz policy, e.g. `LinkHub/0.1 (https://github.com/OWNER/REPO)` |
 | `ODESLI_API_KEY` | optional | Enables Odesli expansion |
@@ -56,6 +58,24 @@ Scripts: `npm run lint | typecheck | test | build | db:migrate`. RLS tests: run 
 Import the repo in Vercel, connect Neon and a public Blob store, add the environment variables above, run the migrations, deploy. Every PR gets a preview deployment; `main` deploys to production.
 
 Moving an existing Supabase installation: see `scripts/migration/README.md`.
+
+## Moderation and limits
+
+- `/admin`: users, pages, links, click counts and today's email use. It can remove or restore a page or link and suspend a user. It cannot edit content or sign in as anyone.
+- At most 90 sign-in emails a day, 29 of them to addresses without an account (`src/lib/mail-quota.ts`). The sign-in page then shows a countdown to 00:00 UTC, when Resend's free daily quota resets.
+- `/privacy` describes what is stored. Update it whenever that changes, and have it reviewed before opening to the public.
+
+## Pending before public launch
+
+- [ ] **Public domain** (not chosen yet). Then: add it in Vercel, set `NEXT_PUBLIC_SITE_URL`, verify it in Resend and set `EMAIL_FROM` to an address on it. Without a verified sending domain, Resend delivers only to the Resend account's own address, so **nobody else can sign up**.
+- [ ] `ADMIN_PASSWORD` and `CONTACT_EMAIL` set for Production and Preview.
+- [ ] Privacy and rules page reviewed for LGPD and GDPR.
+- [ ] Neon preview branching enabled, so previews stop using the production database.
+- [ ] Cutover from Supabase (`scripts/migration/README.md`).
+
+## Search and AI discovery
+
+`/robots.txt`, `/sitemap.xml` and `/llms.txt` list the published pages (previews are blocked from indexing), and each page carries schema.org data with its profile links. `llms.txt` is a proposed convention: it does not guarantee that any assistant will use it.
 
 ## Security and privacy notes
 

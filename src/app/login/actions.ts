@@ -7,6 +7,7 @@ import { safeNext } from "@/lib/auth";
 import { GENERIC_SEND_ERROR, logSafe, waitMessage, type AuthLikeError } from "@/lib/auth-errors";
 import { getAuth } from "@/lib/auth-server";
 import { emailCodeLogin } from "@/lib/env";
+import { MailQuotaError } from "@/lib/mail-quota";
 import { throttle } from "@/lib/throttle";
 
 const EMAIL_COOKIE = "linkhub_login_email";
@@ -26,7 +27,7 @@ export async function signInWithEmail(formData: FormData) {
 
   // auth.api calls skip Better Auth's HTTP limiter, so limit here to stop inbox flooding.
   const wait =
-    (await throttle(`send-ip:${await clientIp()}`, 20, 3600)) ||
+    (await throttle(`send-ip:${await clientIp()}`, 5, 3600)) ||
     (await throttle(`send-min:${email}`, 1, 60)) ||
     (await throttle(`send-hour:${email}`, 5, 3600));
   if (wait) redirect(loginError(waitMessage(wait)));
@@ -40,7 +41,8 @@ export async function signInWithEmail(formData: FormData) {
     });
   } catch (e) {
     console.error("signInMagicLink failed", logSafe(e as AuthLikeError));
-    redirect(loginError(GENERIC_SEND_ERROR));
+    if (!(e instanceof MailQuotaError)) redirect(loginError(GENERIC_SEND_ERROR));
+    redirect(loginError(e.scope === "monthly" ? "This month's email limit is reached, so no email was sent." : "Today's limit is reached, so no email was sent."));
   }
 
   // Remember the address (httpOnly, 10 min) so the code form can verify without putting the email in the URL.

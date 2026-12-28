@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-// Keep in sync with pages_slug_not_reserved in db/migrations/0001_init.sql
+// Keep in sync with pages_slug_not_reserved in db/migrations/0002_moderation.sql
 export const RESERVED_SLUGS = new Set([
   "api", "auth", "dashboard", "login", "logout", "r", "_next", "admin", "static", "assets",
-  "public", "favicon", "robots", "sitemap", "privacy", "terms", "about", "help", "support", "new",
+  "public", "favicon", "robots", "sitemap", "privacy", "terms", "about", "help", "support", "new", "lost",
 ]);
 
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;

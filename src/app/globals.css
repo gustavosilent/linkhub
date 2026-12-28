@@ -24,3 +24,13 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* 404 "lost at sea" scene (components/LostAtSea.tsx) */
+.boat { transform-origin: 205px 150px; animation: rock 4s ease-in-out infinite; }
+.sea-back { animation: drift 9s linear infinite reverse; }
+.sea-front { animation: drift 6s linear infinite; }
+.flag { transform-origin: 206px 76px; animation: flutter 0.9s ease-in-out infinite; }
+@keyframes rock { 0%, 100% { transform: translate(-14px, 0) rotate(-6deg); } 50% { transform: translate(14px, 6px) rotate(6deg); } }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(-200px); } }
+@keyframes flutter { 50% { transform: scaleX(0.7); } }
+@media (prefers-reduced-motion: reduce) { .boat, .sea-back, .sea-front, .flag { animation: none; } }

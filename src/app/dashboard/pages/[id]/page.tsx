@@ -17,11 +17,11 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
   const { user } = await requireUser();
 
   const data = await asUser(user.id, async (db) => {
-    const { rows: [page] } = await db.query<{ id: string; slug: string; title: string; bio: string | null; published: boolean; parent_id: string | null; background_url: string | null }>(
-      "select id, slug, title, bio, published, parent_id, background_url from pages where id = $1 and owner_id = $2", [id, user.id]);
+    const { rows: [page] } = await db.query<{ id: string; slug: string; title: string; bio: string | null; published: boolean; parent_id: string | null; background_url: string | null; removed: boolean }>(
+      "select id, slug, title, bio, published, parent_id, background_url, removed_at is not null as removed from pages where id = $1 and owner_id = $2", [id, user.id]);
     if (!page) return null;
-    const { rows: links } = await db.query<{ id: string; label: string; url: string; hidden: boolean; source: string; platform: string; featured: boolean }>(
-      "select id, label, url, hidden, source, platform, featured from links where page_id = $1 order by position, created_at", [id]);
+    const { rows: links } = await db.query<{ id: string; label: string; url: string; hidden: boolean; source: string; platform: string; featured: boolean; removed: boolean }>(
+      "select id, label, url, hidden, source, platform, featured, removed_at is not null as removed from links where page_id = $1 order by position, created_at", [id]);
     const parent = page.parent_id
       ? (await db.query<{ slug: string; title: string }>("select slug, title from pages where id = $1", [page.parent_id])).rows[0] ?? null
       : null;
@@ -45,6 +45,8 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
           {parent && !page.published && " (also requires the artist page to be published)"}
         </p>
       </div>
+
+      {page.removed && <p role="alert" className="rounded-lg border border-red-300 p-3 text-sm text-red-600">A moderator removed this page, so the public cannot see it.</p>}
 
       <form action={updatePage.bind(null, id)} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm font-medium">Title
@@ -71,7 +73,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
             <li key={l.id} className="flex items-center gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <PlatformIcon platform={l.platform} size={32} />
               <div className={`min-w-0 flex-1 ${l.hidden ? "opacity-50" : ""}`}>
-                <p className="font-medium">{l.label} {l.featured && <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Featured</span>} {l.hidden && <span className="text-xs text-zinc-500">(hidden)</span>}</p>
+                <p className="font-medium">{l.label} {l.featured && <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Featured</span>} {l.hidden && <span className="text-xs text-zinc-500">(hidden)</span>} {l.removed && <span className="text-xs font-semibold text-red-600">Removed by a moderator</span>}</p>
                 <p className="truncate text-xs text-zinc-500">{l.url}</p>
               </div>
               <form action={moveLink.bind(null, l.id, "up")}><button className={btn} disabled={i === 0} aria-label="Move up">↑</button></form>

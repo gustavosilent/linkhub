@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { QuotaCountdown } from "@/components/QuotaCountdown";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getSessionUser } from "@/lib/auth";
 import { emailCodeLogin } from "@/lib/env";
+import { quotaState } from "@/lib/mail-quota";
 import { signInWithEmail, verifyEmailCode } from "./actions";
 
 export const metadata = { title: "Sign in · LinkHub" };
@@ -42,8 +45,16 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
       </div>
     );
   }
+  const quota = await quotaState();
   return (
     <form action={signInWithEmail} className="flex flex-col gap-3">
+      {(quota.allFull || quota.signupsFull) && (
+        <div role="status" className="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">{quota.allFull ? "Today's sign-in emails are used up." : "New sign-ups are full for today."}</p>
+          {!quota.allFull && <p>If you already have an account, you can still sign in.</p>}
+          <QuotaCountdown resetsAt={quota.resetsAt} />
+        </div>
+      )}
       <input type="hidden" name="next" value={next} />
       <label className="text-sm font-medium" htmlFor="email">Email</label>
       <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" className={input} />
@@ -55,11 +66,15 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
+    <>
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
       <h1 className="text-2xl font-semibold">Sign in</h1>
       <Suspense fallback={<div className="h-28" aria-busy="true" />}>
         <LoginForm searchParams={searchParams} />
       </Suspense>
+      <p className="text-xs text-zinc-500">By signing in you accept the <Link href="/privacy" className="underline">privacy and rules page</Link>.</p>
     </main>
+    <SiteFooter />
+    </>
   );
 }

@@ -6,11 +6,13 @@ import { rateLimit } from "@/lib/ratelimit";
 import { asAnon, asClickWriter } from "@/lib/db";
 
 const idSchema = z.uuid();
-const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+/** Missing, hidden or removed links all end up lost at sea. */
+const lost = (request: NextRequest) =>
+  NextResponse.redirect(new URL("/lost", request.nextUrl.origin), { status: 302, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/r/[id]">) {
   const { id } = await ctx.params;
-  if (!idSchema.safeParse(id).success) return notFound();
+  if (!idSchema.safeParse(id).success) return lost(request);
 
   // Read as the anonymous role (RLS already hides drafts) and still check "published & visible" by hand.
   let link: { id: string; url: string; page_id: string } | null;
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/r/[id]">) {
         `select l.id, l.url, l.page_id from links l
            join pages p on p.id = l.page_id
            left join pages parent on parent.id = p.parent_id
-          where l.id = $1 and not l.hidden and p.published and (p.parent_id is null or parent.published)`,
+          where l.id = $1 and not l.hidden and l.removed_at is null and p.removed_at is null and p.published and (p.parent_id is null or parent.published)`,
         [id]);
       return row ?? null;
     });
@@ -28,10 +30,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/r/[id]">) {
     console.error("redirect lookup failed", e instanceof Error ? e.message : e);
     return new NextResponse("Temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
   }
-  if (!link) return notFound();
+  if (!link) return lost(request);
 
   const target = normalizeUrl(link.url); // defence in depth: never redirect to anything but a vetted https URL
-  if (!target) return notFound();
+  if (!target) return lost(request);
 
   const ua = request.headers.get("user-agent");
   const prefetch = request.headers.get("sec-purpose")?.includes("prefetch") || request.headers.get("purpose") === "prefetch";

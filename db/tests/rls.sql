@@ -45,6 +45,7 @@ select pg_temp.expect('click_stats aggregates', (select sum(clicks) from public.
 select pg_temp.fails('A cannot insert page for B', $$insert into public.pages (owner_id, slug, title) values ('00000000-0000-0000-0000-00000000000b','evil','x')$$);
 select pg_temp.fails('A cannot add link to B page', $$insert into public.links (page_id, label, url) values ('10000000-0000-0000-0000-000000000003','x','https://example.com')$$);
 select pg_temp.fails('A cannot insert clicks (service role only)', $$insert into public.clicks (link_id, page_id) values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001')$$);
+select pg_temp.fails('lost is reserved', $$insert into public.pages (slug, title) values ('lost','x')$$);
 select pg_temp.fails('reserved root slug rejected', $$insert into public.pages (slug, title) values ('dashboard','x')$$);
 select pg_temp.fails('bad slug rejected', $$insert into public.pages (slug, title) values ('Bad Slug!','x')$$);
 select pg_temp.fails('http (non-https) link rejected', $$insert into public.links (page_id, label, url) values ('10000000-0000-0000-0000-000000000001','x','http://example.com')$$);
@@ -99,6 +100,27 @@ reset session authorization;
 reset role; reset app.user_id;
 insert into public.links (page_id, label, url) select '10000000-0000-0000-0000-000000000003', 'l'||g, 'https://example.com/'||g from generate_series(1,100) g;
 select pg_temp.fails('101st link rejected', $$insert into public.links (page_id, label, url) values ('10000000-0000-0000-0000-000000000003','x','https://example.com/over')$$);
+-- ── moderation ──
+set role app_user; set app.user_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.fails('owner cannot set removed_at', $$update public.links set removed_at = now() where id='20000000-0000-0000-0000-000000000001'$$);
+select pg_temp.fails('owner cannot read suspensions', $$select * from public.suspended_users$$);
+set role app_admin; reset app.user_id;
+select pg_temp.expect('admin sees drafts and other owners', (select count(distinct owner_id) from public.pages) = 2);
+select pg_temp.fails('admin cannot rewrite content', $$update public.links set url='https://evil.example' where id='20000000-0000-0000-0000-000000000001'$$);
+select pg_temp.fails('admin cannot delete pages', $$delete from public.pages$$);
+update public.links set removed_at = now() where id='20000000-0000-0000-0000-000000000001';
+set role app_anon;
+select pg_temp.expect('visitor does not see a removed link', (select count(*) from public.links where id='20000000-0000-0000-0000-000000000001') = 0);
+set role app_user; set app.user_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.fails('owner cannot restore a removed link', $$update public.links set removed_at = null where id='20000000-0000-0000-0000-000000000001'$$);
+set role app_admin; reset app.user_id;
+insert into public.suspended_users (user_id) values ('00000000-0000-0000-0000-00000000000a');
+set role app_anon;
+select pg_temp.expect('visitor sees nothing of a suspended owner', (select count(*) from public.pages where owner_id='00000000-0000-0000-0000-00000000000a') = 0);
+set role app_user; set app.user_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.fails('suspended owner cannot publish a new page', $$insert into public.pages (slug, title) values ('again','x')$$);
+reset role; reset app.user_id;
+
 -- cascade
 delete from public.pages where slug = 'alice';
 select pg_temp.expect('deleting a root page cascades to releases, links and clicks',

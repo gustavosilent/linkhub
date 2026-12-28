@@ -15,7 +15,9 @@ const securityHeaders = [
 ];
 
 // Next/Image may optimise only our own Blob store (page backgrounds).
-const blobHost = process.env.BLOB_PUBLIC_HOST;
+// The store id inside the read-write token names the host, if BLOB_PUBLIC_HOST is not set.
+const storeId = process.env.BLOB_READ_WRITE_TOKEN?.split("_")[3];
+const blobHost = process.env.BLOB_PUBLIC_HOST || (storeId ? `${storeId.toLowerCase()}.public.blob.vercel-storage.com` : undefined);
 
 const nextConfig: NextConfig = {
   images: {

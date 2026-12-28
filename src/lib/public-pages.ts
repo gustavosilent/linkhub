@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { asAnon } from "@/lib/db";
 
-export interface PublicLink { id: string; label: string; platform: string; featured: boolean }
+export interface PublicLink { id: string; label: string; url: string; platform: string; featured: boolean }
 export interface PublicRelease { slug: string; title: string; artworkUrl: string | null }
 export interface PublicPage {
   id: string;
@@ -44,7 +44,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
     }
 
     const { rows: links } = await db.query<PublicLink>(
-      "select id, label, platform, featured from links where page_id = $1 order by position, created_at", [page.id]);
+      "select id, label, url, platform, featured from links where page_id = $1 order by position, created_at", [page.id]);
 
     let releases: PublicRelease[] = [];
     if (!releaseSlug) {

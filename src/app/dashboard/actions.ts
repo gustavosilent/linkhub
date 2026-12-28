@@ -167,12 +167,17 @@ export async function updatePage(pageId: string, formData: FormData): Promise<vo
 export async function deletePage(pageId: string): Promise<void> {
   const { user } = await requireUser();
   if (!uuid.safeParse(pageId).success) return;
+  const images: (string | null)[] = [];
   const rootSlug = await asUser(user.id, async (db) => {
     const slug = await rootSlugOf(db, user.id, pageId);
-    if (slug) await db.query("delete from pages where id = $1 and owner_id = $2", [pageId, user.id]);
+    if (!slug) return null;
+    const { rows } = await db.query<{ background_url: string | null }>("select background_url from pages where id = $1 or parent_id = $1", [pageId]);
+    images.push(...rows.map((r) => r.background_url));
+    await db.query("delete from pages where id = $1 and owner_id = $2", [pageId, user.id]);
     return slug;
   });
   if (!rootSlug) return;
+  for (const url of images) await removeStoredBackground(user.id, url);
   updateTag(pageTag(rootSlug));
   redirect("/dashboard");
 }

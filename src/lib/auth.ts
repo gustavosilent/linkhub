@@ -1,18 +1,27 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth-server";
+import { getPool } from "@/lib/db";
 
-/** Verifies the session against the database. */
-export async function getSessionUser() {
+async function lookup() {
   // headers() first: it stops prerendering at build, before any secret or database is needed.
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
-  return session?.user ?? null;
+  if (!session) return { user: null, suspended: false };
+  const { rows } = await getPool().query("select 1 from suspended_users where user_id = $1", [session.user.id]);
+  return { user: session.user, suspended: rows.length > 0 };
+}
+
+/** The signed-in user, verified against the database; null if signed out or suspended. */
+export async function getSessionUser() {
+  const { user, suspended } = await lookup();
+  return suspended ? null : user;
 }
 
 /** Authoritative auth check for server components/actions (the proxy is only an optimistic redirect). */
 export async function requireUser() {
-  const user = await getSessionUser();
+  const { user, suspended } = await lookup();
+  if (suspended) redirect("/login?error=" + encodeURIComponent("This account is suspended."));
   if (!user) redirect("/login");
   return { user };
 }

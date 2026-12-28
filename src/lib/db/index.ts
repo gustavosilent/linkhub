@@ -32,7 +32,7 @@ export function getPool(): Pool {
 export type Db = Pick<PoolClient, "query">;
 
 /** One transaction under a least-privilege role. SET LOCAL ends with the transaction, so pooled connections stay clean. */
-async function withRole<T>(role: "app_anon" | "app_user" | "app_click_writer", userId: string | null, fn: (db: Db) => Promise<T>): Promise<T> {
+async function withRole<T>(role: "app_anon" | "app_user" | "app_click_writer" | "app_admin", userId: string | null, fn: (db: Db) => Promise<T>): Promise<T> {
   const client = await getPool().connect();
   let broken = false;
   try {
@@ -54,5 +54,7 @@ async function withRole<T>(role: "app_anon" | "app_user" | "app_click_writer", u
 export const asUser = <T>(userId: string, fn: (db: Db) => Promise<T>) => withRole("app_user", userId, fn);
 /** Anonymous visitor: published pages and visible links only. Safe inside `use cache`. */
 export const asAnon = <T>(fn: (db: Db) => Promise<T>) => withRole("app_anon", null, fn);
+/** Moderator: reads everything, changes only takedowns and suspensions. Call requireAdmin() first. */
+export const asAdmin = <T>(fn: (db: Db) => Promise<T>) => withRole("app_admin", null, fn);
 /** May only insert clicks. */
 export const asClickWriter = <T>(fn: (db: Db) => Promise<T>) => withRole("app_click_writer", null, fn);
