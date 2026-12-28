@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
-  { href: "/dashboard", num: "01", label: "HUB", match: (p: string) => p === "/dashboard" || p.startsWith("/dashboard/pages") },
+  { href: "/dashboard", num: "01", label: "HUBS", match: (p: string) => p === "/dashboard" || p.startsWith("/dashboard/pages") },
   { href: "/dashboard/analytics", num: "02", label: "CLICKS", match: (p: string) => p.startsWith("/dashboard/analytics") },
   { href: "/dashboard/account", num: "03", label: "ACCOUNT", match: (p: string) => p.startsWith("/dashboard/account") },
 ];
