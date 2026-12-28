@@ -1,6 +1,8 @@
--- Run after the migration. Aborts with an exception on the first failed expectation.
+-- Run as a superuser on a freshly migrated database. Aborts with an exception on the first failed expectation.
 \set ON_ERROR_STOP on
-insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+insert into public."user" (id, name, email, "emailVerified") values
+  ('00000000-0000-0000-0000-00000000000a','','a@example.test',true),
+  ('00000000-0000-0000-0000-00000000000b','','b@example.test',true);
 
 create function pg_temp.expect(label text, ok boolean) returns void language plpgsql as $$
 begin if not ok then raise exception 'FAILED: %', label; end if; raise notice 'ok   - %', label; end $$;
@@ -25,17 +27,17 @@ insert into public.clicks (link_id, page_id) values
   ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 
 -- ── anonymous visitor ──
-set role anon; reset request.jwt.claim.sub;
+set role app_anon; reset app.user_id;
 select pg_temp.expect('anon sees only published pages', (select count(*) from public.pages) = 2);
 select pg_temp.expect('anon cannot see draft', (select count(*) from public.pages where slug='draftband') = 0);
 select pg_temp.expect('anon sees only visible links of published pages', (select count(*) from public.links) = 1);
-select pg_temp.expect('anon cannot read clicks', (select count(*) from public.clicks) = 0);
+select pg_temp.fails('anon cannot read clicks', $$select * from public.clicks$$);
 select pg_temp.fails('anon cannot insert pages', $$insert into public.pages (owner_id, slug, title) values ('00000000-0000-0000-0000-00000000000a','x','x')$$);
 select pg_temp.fails('anon cannot insert clicks', $$insert into public.clicks (link_id, page_id) values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001')$$);
 select pg_temp.fails('anon cannot call click_stats', $$select * from public.click_stats(30)$$);
 
 -- ── owner A ──
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+set role app_user; set app.user_id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.expect('A sees own 2 pages + bob published', (select count(*) from public.pages) = 3);
 select pg_temp.expect('A sees own hidden + draft links', (select count(*) from public.links where page_id in ('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002')) = 3);
 select pg_temp.expect('A reads own clicks', (select count(*) from public.clicks) = 2);
@@ -64,25 +66,37 @@ select pg_temp.expect('A update of B page is a silent no-op', (select title from
 delete from public.pages where slug = 'bob';
 select pg_temp.expect('A delete of B page is a silent no-op', (select count(*) from public.pages where slug='bob') = 1);
 
--- ── appearance + storage ──
+-- ── appearance ──
 select pg_temp.fails('background_url on a foreign host rejected', $$update public.pages set background_url='https://evil.example/a.png' where slug='alice'$$);
 select pg_temp.fails('background_url javascript: rejected', $$update public.pages set background_url='javascript:alert(1)' where slug='alice'$$);
-update public.pages set background_url='https://abcdefghijklmnop.supabase.co/storage/v1/object/public/page-images/00000000-0000-0000-0000-00000000000a/bg-1.jpg' where slug='alice';
-select pg_temp.expect('valid storage background_url accepted', (select background_url is not null from public.pages where slug='alice'));
+update public.pages set background_url='https://abc123.public.blob.vercel-storage.com/page-images/00000000-0000-0000-0000-00000000000a/bg-1.jpg' where slug='alice';
+select pg_temp.expect('valid blob background_url accepted', (select background_url is not null from public.pages where slug='alice'));
 update public.links set featured = true where id = '20000000-0000-0000-0000-000000000001';
 select pg_temp.fails('second featured link on the same page rejected', $$update public.links set featured = true where id = '20000000-0000-0000-0000-000000000002'$$);
-insert into storage.objects (bucket_id, name) values ('page-images', '00000000-0000-0000-0000-00000000000a/mine.jpg');
-select pg_temp.fails('A cannot upload into B''s folder', $$insert into storage.objects (bucket_id, name) values ('page-images', '00000000-0000-0000-0000-00000000000b/theirs.jpg')$$);
-select pg_temp.fails('A cannot upload to a root-level path', $$insert into storage.objects (bucket_id, name) values ('page-images', 'loose.jpg')$$);
-select pg_temp.fails('A cannot upload to another bucket', $$insert into storage.objects (bucket_id, name) values ('other', '00000000-0000-0000-0000-00000000000a/x.jpg')$$);
-
 -- ── owner B ──
-set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+set app.user_id = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.expect('B reads no clicks of A', (select count(*) from public.clicks) = 0);
 select pg_temp.expect('B click_stats is empty (RLS applies via invoker)', (select count(*) from public.click_stats(30)) = 0);
 
+-- ── click writer: insert only ──
+set role app_click_writer;
+insert into public.clicks (link_id, page_id) values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+select pg_temp.expect('click writer can insert', true);
+select pg_temp.fails('click writer cannot read clicks', $$select * from public.clicks$$);
+select pg_temp.fails('click writer cannot read pages', $$select * from public.pages$$);
+
+-- ── app login role: nothing without SET ROLE ──
+set session authorization linkhub_app;
+select pg_temp.fails('login role cannot read pages directly', $$select * from public.pages$$);
+select pg_temp.fails('login role cannot read links directly', $$select * from public.links$$);
+set role app_anon;
+select pg_temp.expect('login role can switch to anon', (select count(*) from public.pages) > 0);
+select pg_temp.fails('anon cannot read users', $$select * from public."user"$$);
+select pg_temp.fails('anon cannot read sessions', $$select * from public."session"$$);
+reset session authorization;
+
 -- ── limits ──
-reset role; reset request.jwt.claim.sub;
+reset role; reset app.user_id;
 insert into public.links (page_id, label, url) select '10000000-0000-0000-0000-000000000003', 'l'||g, 'https://example.com/'||g from generate_series(1,100) g;
 select pg_temp.fails('101st link rejected', $$insert into public.links (page_id, label, url) values ('10000000-0000-0000-0000-000000000003','x','https://example.com/over')$$);
 -- cascade

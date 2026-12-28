@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Keep in sync with pages_slug_not_reserved in supabase/migrations/0001_init.sql
+// Keep in sync with pages_slug_not_reserved in db/migrations/0001_init.sql
 export const RESERVED_SLUGS = new Set([
   "api", "auth", "dashboard", "login", "logout", "r", "_next", "admin", "static", "assets",
   "public", "favicon", "robots", "sitemap", "privacy", "terms", "about", "help", "support", "new",

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { classifyDevice, countryCode, isBot, referrerHost } from "@/lib/clicks";
 import { normalizeUrl } from "@/lib/discovery/normalize";
 import { rateLimit } from "@/lib/ratelimit";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { asAnon, asClickWriter } from "@/lib/db";
 
 const idSchema = z.uuid();
 const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -12,21 +12,23 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/r/[id]">) {
   const { id } = await ctx.params;
   if (!idSchema.safeParse(id).success) return notFound();
 
-  // Service role is used because visitors are anonymous; we re-check "published & visible" by hand.
-  const admin = createAdminClient();
-  const unavailable = () => new NextResponse("Temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
-  const { data: link, error: linkErr } = await admin.from("links").select("id, url, hidden, page_id").eq("id", id).maybeSingle();
-  if (linkErr) return unavailable();
-  if (!link || link.hidden) return notFound();
-
-  const { data: page, error: pageErr } = await admin.from("pages").select("id, published, parent_id").eq("id", link.page_id).maybeSingle();
-  if (pageErr) return unavailable();
-  if (!page?.published) return notFound();
-  if (page.parent_id) {
-    const { data: parent, error: parentErr } = await admin.from("pages").select("published").eq("id", page.parent_id).maybeSingle();
-    if (parentErr) return unavailable();
-    if (!parent?.published) return notFound();
+  // Read as the anonymous role (RLS already hides drafts) and still check "published & visible" by hand.
+  let link: { id: string; url: string; page_id: string } | null;
+  try {
+    link = await asAnon(async (db) => {
+      const { rows: [row] } = await db.query<{ id: string; url: string; page_id: string }>(
+        `select l.id, l.url, l.page_id from links l
+           join pages p on p.id = l.page_id
+           left join pages parent on parent.id = p.parent_id
+          where l.id = $1 and not l.hidden and p.published and (p.parent_id is null or parent.published)`,
+        [id]);
+      return row ?? null;
+    });
+  } catch (e) {
+    console.error("redirect lookup failed", e instanceof Error ? e.message : e);
+    return new NextResponse("Temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
   }
+  if (!link) return notFound();
 
   const target = normalizeUrl(link.url); // defence in depth: never redirect to anything but a vetted https URL
   if (!target) return notFound();
@@ -35,16 +37,19 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/r/[id]">) {
   const prefetch = request.headers.get("sec-purpose")?.includes("prefetch") || request.headers.get("purpose") === "prefetch";
   const ipKey = (request.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown").trim();
   if (request.method === "GET" && !prefetch && !isBot(ua) && rateLimit(`click:${ipKey}:${id}`, 5, 60_000)) {
-    const row = {
-      link_id: link.id,
-      page_id: link.page_id,
-      country: countryCode(request.headers.get("x-vercel-ip-country")),
-      referrer_host: referrerHost(request.headers.get("referer")),
-      device: classifyDevice(ua),
-    };
+    const values = [
+      link.id,
+      link.page_id,
+      countryCode(request.headers.get("x-vercel-ip-country")),
+      referrerHost(request.headers.get("referer")),
+      classifyDevice(ua),
+    ];
     after(async () => {
-      const { error } = await admin.from("clicks").insert(row);
-      if (error) console.error("click insert failed", error.code);
+      try {
+        await asClickWriter((db) => db.query("insert into clicks (link_id, page_id, country, referrer_host, device) values ($1, $2, $3, $4, $5)", values));
+      } catch (e) {
+        console.error("click insert failed", (e as { code?: string }).code);
+      }
     });
   }
 

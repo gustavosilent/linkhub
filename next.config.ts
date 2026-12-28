@@ -14,20 +14,12 @@ const securityHeaders = [
   },
 ];
 
-// Next/Image may optimise only our own Supabase Storage host (page backgrounds).
-const supabaseHost = (() => {
-  try {
-    return process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : null;
-  } catch {
-    return null;
-  }
-})();
+// Next/Image may optimise only our own Blob store (page backgrounds).
+const blobHost = process.env.BLOB_PUBLIC_HOST;
 
 const nextConfig: NextConfig = {
   images: {
-    remotePatterns: supabaseHost
-      ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/page-images/**" }]
-      : [],
+    remotePatterns: blobHost ? [{ protocol: "https", hostname: blobHost, pathname: "/page-images/**" }] : [],
   },
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   cacheComponents: true,

@@ -3,15 +3,14 @@ import { z } from "zod";
 import { searchArtists, searchReleases } from "@/lib/discovery";
 import { platformArtistCandidates, platformReleaseCandidates } from "@/lib/discovery/cross";
 import { rateLimit } from "@/lib/ratelimit";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth";
 
 export const maxDuration = 30;
 
 const query = z.object({ type: z.enum(["artist", "release"]), q: z.string().trim().min(2).max(100) });
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!rateLimit(`search:${user.id}`, 20, 60_000)) {
     return NextResponse.json({ error: "Too many requests. Slow down." }, { status: 429 });

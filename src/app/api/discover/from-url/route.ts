@@ -2,15 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { discoverFromUrl, FromUrlError } from "@/lib/discovery/fromUrl";
 import { rateLimit } from "@/lib/ratelimit";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth";
 
 export const maxDuration = 60;
 
 const body = z.object({ type: z.enum(["artist", "release"]), url: z.string().trim().min(8).max(500) });
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!rateLimit(`fromurl:${user.id}`, 8, 60_000)) {
     return NextResponse.json({ error: "Too many requests. Slow down." }, { status: 429 });

@@ -1,12 +1,20 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getAuth } from "@/lib/auth-server";
+
+/** Verifies the session against the database. */
+export async function getSessionUser() {
+  // headers() first: it stops prerendering at build, before any secret or database is needed.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  return session?.user ?? null;
+}
 
 /** Authoritative auth check for server components/actions (the proxy is only an optimistic redirect). */
 export async function requireUser() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login");
-  return { supabase, user };
+  return { user };
 }
 
 /** Only same-origin relative paths are allowed as post-login targets (prevents open redirects). */

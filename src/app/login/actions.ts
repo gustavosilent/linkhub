@@ -1,63 +1,77 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { safeNext } from "@/lib/auth";
-import { siteUrl } from "@/lib/env";
-import { createClient as createPlainClient } from "@supabase/supabase-js";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
-import { describeSignInError, logSafe } from "@/lib/auth-errors";
-import { createClient } from "@/lib/supabase/server";
+import { GENERIC_SEND_ERROR, logSafe, waitMessage, type AuthLikeError } from "@/lib/auth-errors";
+import { getAuth } from "@/lib/auth-server";
+import { emailCodeLogin } from "@/lib/env";
+import { throttle } from "@/lib/throttle";
 
 const EMAIL_COOKIE = "linkhub_login_email";
 const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const sendSchema = z.object({ email: emailSchema, next: z.string().max(300).optional() });
 const codeSchema = z.object({ code: z.string().trim().regex(/^\d{6,10}$/), next: z.string().max(300).optional() });
 
+/** Set by Vercel's edge, so visitors cannot spoof it in production. */
+const clientIp = async () => ((await headers()).get("x-forwarded-for")?.split(",")[0] ?? "unknown").trim();
+const loginError = (msg: string) => "/login?error=" + encodeURIComponent(msg);
+
 export async function signInWithEmail(formData: FormData) {
   const parsed = sendSchema.safeParse({ email: formData.get("email"), next: formData.get("next") ?? undefined });
-  if (!parsed.success) redirect("/login?error=" + encodeURIComponent("Enter a valid email address"));
+  if (!parsed.success) redirect(loginError("Enter a valid email address"));
+  const { email } = parsed.data;
   const next = safeNext(parsed.data.next);
 
-  // Implicit flow on purpose: the emailed link then needs nothing stored in THIS browser, so it can be opened
-  // on another device or in a different browser (e.g. a phone's mail app). PKCE would break exactly that case.
-  const supabase = createPlainClient(supabaseUrl(), supabaseAnonKey(), {
-    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: { emailRedirectTo: `${siteUrl()}/auth/complete` },
-  });
-  if (error) {
-    console.error("signInWithOtp failed", logSafe(error));
-    redirect("/login?error=" + encodeURIComponent(describeSignInError(error)));
+  // auth.api calls skip Better Auth's HTTP limiter, so limit here to stop inbox flooding.
+  const wait =
+    (await throttle(`send-ip:${await clientIp()}`, 20, 3600)) ||
+    (await throttle(`send-min:${email}`, 1, 60)) ||
+    (await throttle(`send-hour:${email}`, 5, 3600));
+  if (wait) redirect(loginError(waitMessage(wait)));
+
+  try {
+    // The link is verified on our own domain and needs nothing stored in this browser,
+    // so it can be opened on another device (e.g. a phone's mail app).
+    await getAuth().api.signInMagicLink({
+      body: { email, callbackURL: next, errorCallbackURL: "/login?reason=link" },
+      headers: await headers(),
+    });
+  } catch (e) {
+    console.error("signInMagicLink failed", logSafe(e as AuthLikeError));
+    redirect(loginError(GENERIC_SEND_ERROR));
   }
 
   // Remember the address (httpOnly, 10 min) so the code form can verify without putting the email in the URL.
-  (await cookies()).set(EMAIL_COOKIE, parsed.data.email, {
+  (await cookies()).set(EMAIL_COOKIE, email, {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 600, path: "/login",
   });
   redirect(`/login?sent=1&next=${encodeURIComponent(next)}`);
 }
 
 export async function verifyEmailCode(formData: FormData) {
+  if (!emailCodeLogin()) redirect("/login");
   const store = await cookies();
   const email = emailSchema.safeParse(store.get(EMAIL_COOKIE)?.value);
   const parsed = codeSchema.safeParse({ code: formData.get("code"), next: formData.get("next") ?? undefined });
-  if (!email.success) redirect("/login?error=" + encodeURIComponent("That code expired. Request a new one."));
+  if (!email.success) redirect(loginError("That code expired. Request a new one."));
   const next = safeNext(parsed.success ? parsed.data.next : undefined);
-  if (!parsed.success) redirect(`/login?sent=1&next=${encodeURIComponent(next)}&error=` + encodeURIComponent("Enter the numeric code from the email."));
+  const retry = (msg: string) => `/login?sent=1&next=${encodeURIComponent(next)}&error=${encodeURIComponent(msg)}`;
+  if (!parsed.success) redirect(retry("Enter the numeric code from the email."));
+  const wait = await throttle(`verify-ip:${await clientIp()}`, 20, 600);
+  if (wait) redirect(retry(waitMessage(wait)));
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ email: email.data, token: parsed.data.code, type: "email" });
-  if (error) redirect(`/login?sent=1&next=${encodeURIComponent(next)}&error=` + encodeURIComponent("That code is wrong or expired."));
+  try {
+    await getAuth().api.signInEmailOTP({ body: { email: email.data, otp: parsed.data.code }, headers: await headers() });
+  } catch {
+    redirect(retry("That code is wrong or expired."));
+  }
   store.delete(EMAIL_COOKIE);
   redirect(next);
 }
 
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  await getAuth().api.signOut({ headers: await headers() });
   redirect("/");
 }

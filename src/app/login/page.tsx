@@ -1,20 +1,25 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/SubmitButton";
+import { getSessionUser } from "@/lib/auth";
+import { emailCodeLogin } from "@/lib/env";
 import { signInWithEmail, verifyEmailCode } from "./actions";
 
 export const metadata = { title: "Sign in · LinkHub" };
-
-// Typing a code needs a custom email template (Supabase paid plan or custom SMTP). Enable once that is set up.
-const CODE_LOGIN = process.env.NEXT_PUBLIC_EMAIL_CODE_LOGIN === "1";
 
 const input = "rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 const primary = "rounded-lg bg-black px-4 py-2 font-medium text-white dark:bg-white dark:text-black";
 
 async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const sp = await searchParams;
+  if (await getSessionUser()) redirect("/dashboard");
+  const CODE_LOGIN = emailCodeLogin();
   const sent = sp.sent === "1";
-  const error = typeof sp.error === "string" ? sp.error : null;
+  // A failed magic link comes back with reason=link plus a Better Auth error code; show our own wording.
+  const error = sp.reason === "link"
+    ? "That link is invalid or expired. Request a new one."
+    : typeof sp.error === "string" ? sp.error : null;
   const next = typeof sp.next === "string" ? sp.next : "";
 
   if (sent) {

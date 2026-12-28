@@ -14,11 +14,6 @@ function fallbackGradient(seed: string): string {
 }
 
 function Background({ page }: { page: PublicPage }) {
-  if (page.backgroundUrl?.startsWith("http://")) {
-    // Local development storage only (plain http): skip the image optimiser.
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={page.backgroundUrl} alt="" className="h-full w-full object-cover" />;
-  }
   if (page.backgroundUrl) {
     return <Image src={page.backgroundUrl} alt="" fill priority sizes="100vw" className="object-cover" />;
   }

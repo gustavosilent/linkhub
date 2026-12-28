@@ -1,4 +1,4 @@
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // matches the storage bucket limit
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // the server action body limit is slightly higher
 
 export interface SniffedImage { mime: "image/jpeg" | "image/png" | "image/webp"; ext: "jpg" | "png" | "webp" }
 
@@ -12,12 +12,14 @@ export function sniffImage(b: Uint8Array): SniffedImage | null {
   return null;
 }
 
-const BG_RE = /^(?:https:\/\/[a-z0-9]{10,30}\.supabase\.co|http:\/\/127\.0\.0\.1:54321)\/storage\/v1\/object\/public\/page-images\/([0-9a-f-]{36})\/([A-Za-z0-9._-]+)$/;
+// Keep in sync with the background_url check in db/migrations/0001_init.sql
+const BG_RE = /^https:\/\/([a-z0-9-]+\.public\.blob\.vercel-storage\.com)\/(page-images\/[0-9a-f-]{36}\/[A-Za-z0-9._-]+)$/i;
 
-/** Storage object path ("<uid>/<file>") for one of OUR background URLs, else null. */
-export function storagePathFromUrl(url: string | null | undefined): string | null {
+/** Blob pathname ("page-images/<uid>/<file>") for one of OUR background URLs, else null. */
+export function blobPathFromUrl(url: string | null | undefined, expectedHost = process.env.BLOB_PUBLIC_HOST): string | null {
   const m = url?.match(BG_RE);
-  return m ? `${m[1]}/${m[2]}` : null;
+  if (!m || (expectedHost && m[1].toLowerCase() !== expectedHost.toLowerCase())) return null;
+  return m[2];
 }
 
 /** Hosts we are willing to download artist photos / cover art from. */

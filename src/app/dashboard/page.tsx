@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { asUser } from "@/lib/db";
 
 export const metadata = { title: "Dashboard · LinkHub" };
 
 export default async function Dashboard() {
-  const { supabase, user } = await requireUser();
-  const { data: pages } = await supabase
-    .from("pages").select("id, slug, title, published, parent_id").eq("owner_id", user.id).order("created_at", { ascending: false });
-  const roots = (pages ?? []).filter((p) => !p.parent_id);
-  const releaseCount = (id: string) => (pages ?? []).filter((p) => p.parent_id === id).length;
+  const { user } = await requireUser();
+  const pages = await asUser(user.id, async (db) => (await db.query<{ id: string; slug: string; title: string; published: boolean; parent_id: string | null }>(
+    "select id, slug, title, published, parent_id from pages where owner_id = $1 order by created_at desc", [user.id])).rows);
+  const roots = pages.filter((p) => !p.parent_id);
+  const releaseCount = (id: string) => pages.filter((p) => p.parent_id === id).length;
 
   return (
     <div className="flex flex-col gap-6">

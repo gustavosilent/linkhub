@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { asUser } from "@/lib/db";
 import { BackgroundUploader } from "@/components/BackgroundUploader";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { addLink, deleteLink, deletePage, moveLink, toggleFeatured, toggleLinkHidden, updatePage } from "../../actions";
@@ -13,15 +14,24 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
   const { id } = await params;
   const sp = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
-  const { supabase, user } = await requireUser();
+  const { user } = await requireUser();
 
-  const { data: page } = await supabase.from("pages").select("id, slug, title, bio, published, parent_id, background_url").eq("id", id).eq("owner_id", user.id).maybeSingle();
-  if (!page) notFound();
-  const [{ data: links }, { data: parent }, { data: releases }] = await Promise.all([
-    supabase.from("links").select("id, label, url, hidden, source, platform, featured").eq("page_id", id).order("position").order("created_at"),
-    page.parent_id ? supabase.from("pages").select("slug, title").eq("id", page.parent_id).maybeSingle() : Promise.resolve({ data: null }),
-    page.parent_id ? Promise.resolve({ data: [] }) : supabase.from("pages").select("id, title, published").eq("parent_id", id).order("created_at", { ascending: false }),
-  ]);
+  const data = await asUser(user.id, async (db) => {
+    const { rows: [page] } = await db.query<{ id: string; slug: string; title: string; bio: string | null; published: boolean; parent_id: string | null; background_url: string | null }>(
+      "select id, slug, title, bio, published, parent_id, background_url from pages where id = $1 and owner_id = $2", [id, user.id]);
+    if (!page) return null;
+    const { rows: links } = await db.query<{ id: string; label: string; url: string; hidden: boolean; source: string; platform: string; featured: boolean }>(
+      "select id, label, url, hidden, source, platform, featured from links where page_id = $1 order by position, created_at", [id]);
+    const parent = page.parent_id
+      ? (await db.query<{ slug: string; title: string }>("select slug, title from pages where id = $1", [page.parent_id])).rows[0] ?? null
+      : null;
+    const releases = page.parent_id
+      ? []
+      : (await db.query<{ id: string; title: string; published: boolean }>("select id, title, published from pages where parent_id = $1 order by created_at desc", [id])).rows;
+    return { page, links, parent, releases };
+  });
+  if (!data) notFound();
+  const { page, links, parent, releases } = data;
   const publicPath = parent ? `/${parent.slug}/${page.slug}` : `/${page.slug}`;
   const error = typeof sp.error === "string" ? sp.error : null;
 
@@ -57,7 +67,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
         <p className="text-sm text-zinc-500">Use <strong>Feature</strong> to highlight one link as a big button at the top of your page, for example your new single or your store.</p>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <ul className="flex flex-col gap-2">
-          {(links ?? []).map((l, i, all) => (
+          {links.map((l, i, all) => (
             <li key={l.id} className="flex items-center gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <PlatformIcon platform={l.platform} size={32} />
               <div className={`min-w-0 flex-1 ${l.hidden ? "opacity-50" : ""}`}>
@@ -71,7 +81,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
               <form action={deleteLink.bind(null, l.id)}><button className={btn}>Delete</button></form>
             </li>
           ))}
-          {(links ?? []).length === 0 && <li className="text-sm text-zinc-500">No links yet.</li>}
+          {links.length === 0 && <li className="text-sm text-zinc-500">No links yet.</li>}
         </ul>
         <form action={addLink.bind(null, id)} className="flex flex-wrap gap-2">
           <input name="label" placeholder="Label" required maxLength={80} className="w-40 rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
@@ -87,7 +97,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
             <Link href={`/dashboard/new?type=release&parent=${id}`} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700">Add release</Link>
           </div>
           <ul className="flex flex-col gap-2">
-            {(releases ?? []).map((r) => (
+            {releases.map((r) => (
               <li key={r.id}><Link href={`/dashboard/pages/${r.id}`} className="block rounded-xl border border-zinc-200 px-4 py-2 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
                 {r.title} <span className="text-xs text-zinc-500">{r.published ? "Published" : "Draft"}</span></Link></li>
             ))}
