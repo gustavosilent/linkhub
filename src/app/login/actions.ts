@@ -27,7 +27,7 @@ export async function signInWithEmail(formData: FormData) {
 
   // auth.api calls skip Better Auth's HTTP limiter, so limit here to stop inbox flooding.
   const wait =
-    (await throttle(`send-ip:${await clientIp()}`, 5, 3600)) ||
+    (await throttle(`send-ip:${await clientIp()}`, 99, 3600)) ||
     (await throttle(`send-min:${email}`, 1, 60)) ||
     (await throttle(`send-hour:${email}`, 5, 3600));
   if (wait) redirect(loginError(waitMessage(wait)));
