@@ -115,7 +115,7 @@ export async function createPage(raw: unknown): Promise<Result<{ id: string }>> 
         rootSlug = parent.slug;
       }
       const { rows: [page] } = await db.query<{ id: string }>(
-        "insert into pages (parent_id, slug, title, bio, artwork_url, mbid) values ($1, $2, $3, $4, $5, $6) returning id",
+        "insert into pages (parent_id, slug, title, bio, artwork_url, mbid, published) values ($1, $2, $3, $4, $5, $6, true) returning id",
         [input.parentId, slugParsed.data, input.title, input.bio ?? null, input.artworkUrl, input.mbid]);
       for (const [position, l] of links.entries()) {
         await db.query(
