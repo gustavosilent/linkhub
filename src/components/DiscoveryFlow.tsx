@@ -255,7 +255,7 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
             </ul>
           )}
           <button onClick={save} disabled={pending || !title.trim() || !slug} className="btn btn-primary self-start">
-            {pending ? "CREATING…" : "CREATE DRAFT →"}
+            {pending ? "CREATING…" : parentId ? "CREATE SUB-PAGE →" : "CREATE LINKHUB →"}
           </button>
         </section>
       )}
