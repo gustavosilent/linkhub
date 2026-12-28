@@ -38,10 +38,12 @@ export function PhotoUploader({ pageId, free }: { pageId: string; free: number }
     <div className="flex flex-wrap items-center gap-3">
       <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={onPick} className="sr-only" id="photo-files" />
       <button type="button" disabled={pending || free <= 0} onClick={() => input.current?.click()} className="btn btn-primary btn-sm">
-        <Icon name="plus" size={14} /> {pending ? progress || "Uploading…" : "Add photos"}
+        <Icon name="plus" size={13} /> {pending ? progress || "UPLOADING…" : "ADD PHOTOS"}
       </button>
-      <span className="muted text-xs">{free > 0 ? `${free} of 24 places free` : "The gallery is full (24 photos)"}</span>
-      {error && <p role="alert" className="w-full text-sm text-[var(--danger)]">{error}</p>}
+      <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+        {free > 0 ? `${free} / 24 FREE` : "24 / 24 FULL"}
+      </span>
+      {error && <p role="alert" className="w-full font-mono text-xs text-[#FF2A1F]">{error}</p>}
     </div>
   );
 }

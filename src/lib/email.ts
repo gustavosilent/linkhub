@@ -15,55 +15,47 @@ export async function sendSignInEmail(to: string, url: string, code: string | nu
 
   const safeUrl = esc(url);
   const codeBlock = code
-    ? `<tr><td style="padding:18px 0 0 0;">
-        <div style="background:#f3efe8;border:1px solid #e5ddd2;border-radius:14px;padding:16px;text-align:center;">
-          <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#665e55;">Or enter this one-time code</p>
-          <p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:8px;color:#171412;">${esc(code)}</p>
+    ? `<tr><td style="padding:20px 0 0 0;">
+        <div style="border:1px solid rgba(244,242,238,0.28);background:#111111;padding:16px;text-align:center;">
+          <p style="margin:0 0 8px 0;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:rgba(244,242,238,0.56);">ONE-TIME CODE</p>
+          <p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:8px;color:#F4F2EE;">${esc(code)}</p>
         </div>
       </td></tr>`
     : "";
 
   const html = `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in to LinkHub</title></head>
-<body style="margin:0;padding:0;background:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#171412;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf8f5;padding:40px 16px;">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LINKHUB — SIGN IN</title></head>
+<body style="margin:0;padding:0;background:#080808;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:#F4F2EE;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#080808;padding:40px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:500px;background:#ffffff;border:1px solid #e5ddd2;border-radius:20px;padding:32px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#0D0D0D;border:1px solid rgba(244,242,238,0.2);padding:32px;">
           <tr>
-            <td style="padding-bottom:20px;">
-              <span style="display:inline-block;background:linear-gradient(135deg,#e04f2f,#f59e0b);color:#ffffff;font-weight:800;font-size:14px;padding:7px 14px;border-radius:999px;letter-spacing:-0.01em;">LinkHub</span>
+            <td style="padding-bottom:24px;border-bottom:1px solid rgba(244,242,238,0.14);font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">
+              <span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:#FF2A1F;margin-right:8px;vertical-align:middle;"></span>LINKHUB <span style="color:#FF2A1F;">/</span> SIGN IN
             </td>
           </tr>
           <tr>
-            <td>
-              <h1 style="margin:0 0 10px 0;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#171412;">Open your LinkHub</h1>
-              <p style="margin:0 0 18px 0;font-size:15px;line-height:1.55;color:#524a42;">
-                Tap the button below on <strong>any device</strong> to sign in securely — no password needed.
+            <td style="padding:28px 0 24px 0;">
+              <h1 style="margin:0 0 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;font-size:34px;line-height:0.92;font-weight:900;letter-spacing:-0.04em;text-transform:uppercase;color:#F4F2EE;">OPEN<br>LINKHUB<span style="color:#FF2A1F;">.</span></h1>
+              <p style="margin:0 0 24px 0;font-size:12px;line-height:1.6;color:rgba(244,242,238,0.65);">
+                Existing hub loads automatically. New here? Claim your URL next.
               </p>
-              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;">
+              <table role="presentation" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td style="border-radius:999px;background:#e04f2f;">
-                    <a href="${safeUrl}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">Open my LinkHub &rarr;</a>
+                  <td style="background:#F4F2EE;">
+                    <a href="${safeUrl}" style="display:inline-block;padding:13px 22px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#080808;text-decoration:none;"><span style="display:inline-block;width:6px;height:6px;border-radius:999px;background:#FF2A1F;margin-right:8px;vertical-align:middle;"></span>OPEN LINKHUB &nearr;</a>
                   </td>
                 </tr>
               </table>
-              <div style="background:#f3efe8;border-radius:12px;padding:12px 14px;margin-bottom:14px;">
-                <p style="margin:0;font-size:13px;line-height:1.5;color:#524a42;">
-                  <strong>Already have a LinkHub?</strong> Your profile loads automatically.<br>
-                  <strong>New here?</strong> You&rsquo;ll claim your LinkHub address in seconds.
-                </p>
-              </div>
             </td>
           </tr>
           ${codeBlock}
           <tr>
-            <td style="padding-top:20px;border-top:1px solid #e5ddd2;font-size:12px;line-height:1.5;color:#665e55;">
-              <p style="margin:0 0 8px 0;">Button not working? Copy and open this link:<br>
-                <a href="${safeUrl}" style="color:#c63e20;word-break:break-all;">${safeUrl}</a>
-              </p>
-              <p style="margin:0;">This link works once and expires shortly. If you didn&rsquo;t ask for it, you can safely ignore this email.</p>
+            <td style="padding-top:20px;border-top:1px solid rgba(244,242,238,0.14);font-size:11px;line-height:1.6;color:rgba(244,242,238,0.45);">
+              <p style="margin:0 0 8px 0;">LINK:<br><a href="${safeUrl}" style="color:#F4F2EE;word-break:break-all;">${safeUrl}</a></p>
+              <p style="margin:0;">Single-use. Expires shortly. Ignore if not requested.</p>
             </td>
           </tr>
         </table>
@@ -74,15 +66,13 @@ export async function sendSignInEmail(to: string, url: string, code: string | nu
 </html>`;
 
   const text = [
-    "Open your LinkHub",
+    "LINKHUB / SIGN IN",
     "",
-    `Sign in link: ${url}`,
-    code ? `Or enter this one-time code: ${code}` : "",
+    `Open: ${url}`,
+    code ? `Code: ${code}` : "",
     "",
-    "Already have a LinkHub? Your profile loads automatically.",
-    "New here? You'll claim your LinkHub address in seconds.",
-    "",
-    "This link works once and expires shortly. If you didn't request this, you can safely ignore this email.",
+    "Existing hub loads automatically. New here? Claim your URL next.",
+    "Single-use. Expires shortly. Ignore if not requested.",
   ]
     .filter(Boolean)
     .join("\n");

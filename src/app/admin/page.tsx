@@ -8,7 +8,6 @@ import {
   type AdminPhotoRow,
   type AdminUserRow,
 } from "@/components/AdminConsole";
-import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { SubmitButton } from "@/components/SubmitButton";
 import { isAdmin } from "@/lib/admin";
@@ -19,61 +18,52 @@ import { nextMonthStart, nextQuotaReset } from "@/lib/quota-time";
 import { adminSignIn, adminSignOut } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Admin Console · LinkHub",
+  title: "ADMIN — LINKHUB",
   robots: { index: false, follow: false },
 };
 
 const ERRORS: Record<string, string> = {
-  password: "Wrong password.",
-  wait: "Too many attempts. Try again later.",
+  password: "WRONG PASSWORD.",
+  wait: "TOO MANY ATTEMPTS. TRY LATER.",
 };
 
 function Login({ error }: { error: string | null }) {
   const configured = usablePassword(process.env.ADMIN_PASSWORD);
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 py-16">
-      <div className="card flex flex-col gap-5 p-6 sm:p-8">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Logo href="/" badge="Admin" />
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-            <Icon name="shield" size={22} />
-          </span>
-          <div>
-            <h1 className="heading text-2xl font-extrabold">Admin Console</h1>
-            <p className="muted text-xs">Restricted moderation &amp; telemetry access.</p>
-          </div>
-        </div>
-
-        <form action={adminSignIn} className="flex flex-col gap-3.5">
-          <label htmlFor="password" className="label">
-            Admin password
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              className="input"
-            />
-          </label>
-          {!configured && (
-            <p
-              role="alert"
-              className="rounded-xl border border-[var(--amber)]/35 bg-[var(--amber-soft)] p-3 text-xs text-amber-950 dark:text-amber-100"
-            >
-              Admin is switched off: set <code className="font-mono font-bold">ADMIN_PASSWORD</code> to at least {MIN_ADMIN_PASSWORD} characters and redeploy.
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="rounded-xl border border-red-300/60 bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
-              {error}
-            </p>
-          )}
-          <SubmitButton className="btn btn-primary w-full py-2.5" pendingText="Checking…">
-            <Icon name="lock" size={15} /> Enter Admin Console
-          </SubmitButton>
-        </form>
+    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 py-16">
+      <div className="flex flex-col gap-3">
+        <Logo href="/" context="ADMIN" />
+        <h1 className="poster text-5xl">
+          ADMIN<span className="text-[#FF2A1F]">.</span>
+        </h1>
       </div>
+
+      <form action={adminSignIn} className="frame flex flex-col gap-5 p-6">
+        <label htmlFor="password" className="label">
+          PASSWORD
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            autoComplete="current-password"
+            className="input"
+          />
+        </label>
+        {!configured && (
+          <p role="alert" className="border border-[#FF2A1F] bg-[#FF2A1F]/10 p-3 font-mono text-xs text-[#F4F2EE]">
+            ADMIN OFF: SET ADMIN_PASSWORD (≥ {MIN_ADMIN_PASSWORD} CHARS).
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="border border-[#FF2A1F] bg-[#FF2A1F]/10 px-3 py-2 font-mono text-xs text-[#FF2A1F]">
+            {error}
+          </p>
+        )}
+        <SubmitButton className="btn btn-primary w-full py-3" pendingText="CHECKING…">
+          <span className="dot-red" aria-hidden="true" /> ENTER →
+        </SubmitButton>
+      </form>
     </div>
   );
 }
@@ -155,20 +145,9 @@ async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["sear
 
 export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
-    <div className="bg-studio-glow flex min-h-dvh flex-1 flex-col">
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-8 sm:px-8">
-        <Suspense
-          fallback={
-            <div className="flex flex-col gap-4" aria-busy="true">
-              <div className="h-10 w-48 animate-pulse rounded-xl bg-[var(--surface-muted)]" />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-24 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />
-                ))}
-              </div>
-            </div>
-          }
-        >
+    <div className="flex min-h-dvh flex-1 flex-col bg-[#080808] text-[#F4F2EE]">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-8">
+        <Suspense fallback={<div className="h-32 border border-[var(--line)] bg-[var(--surface)]" aria-busy="true" />}>
           <Admin searchParams={searchParams} />
         </Suspense>
       </main>

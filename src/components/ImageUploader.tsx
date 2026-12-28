@@ -61,27 +61,26 @@ export function ImageUploader({ pageId, current, kind }: { pageId: string; curre
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={`relative overflow-hidden rounded-xl border ${square ? "aspect-square w-40" : "aspect-[16/7] w-full"} border-[var(--border)] bg-[var(--surface-muted)]`}>
+      <div className={`relative overflow-hidden border ${square ? "aspect-square w-36" : "aspect-[16/7] w-full"} border-[var(--line-strong)] bg-[var(--surface-2)]`}>
         {current ? (
           // eslint-disable-next-line @next/next/no-img-element -- own storage URL, preview only
           <img src={current} alt={copy.alt} className="h-full w-full object-cover" />
         ) : (
-          <p className="flex h-full items-center justify-center p-2 text-center text-sm text-[var(--ink-muted)]">{copy.empty}</p>
+          <p className="flex h-full items-center justify-center p-2 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-dim)]">{copy.empty}</p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={onPick} className="sr-only" id={copy.id} />
-        <button type="button" disabled={pending} onClick={() => input.current?.click()}
-          className="btn btn-primary btn-sm">
-          {pending ? "Uploading…" : current ? "Replace image" : "Upload image"}
+        <button type="button" disabled={pending} onClick={() => input.current?.click()} className="btn btn-primary btn-sm">
+          {pending ? "UPLOADING…" : current ? "REPLACE" : "UPLOAD"}
         </button>
         {current && (
-          <button type="button" disabled={pending} onClick={() => start(async () => { await (square ? removeProfileImage : removeBackground)(pageId); })}
-            className="btn btn-secondary btn-sm">Remove</button>
+          <button type="button" disabled={pending} onClick={() => start(async () => { await (square ? removeProfileImage : removeBackground)(pageId); })} className="btn btn-secondary btn-sm">
+            REMOVE
+          </button>
         )}
-        <span className="text-xs text-[var(--ink-muted)]">{copy.hint}</span>
       </div>
-      {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+      {error && <p role="alert" className="font-mono text-xs text-[#FF2A1F]">{error}</p>}
     </div>
   );
 }

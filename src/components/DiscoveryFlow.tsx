@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createPage } from "@/app/dashboard/actions";
-import { Icon } from "@/components/Icon";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import type { Candidate, DiscoveredLink, DiscoveryResult } from "@/lib/discovery/types";
 import { slugify } from "@/lib/slug";
@@ -12,9 +11,9 @@ type Kind = "artist" | "release";
 type Mode = "name" | "link";
 interface Row extends DiscoveredLink { selected: boolean }
 
-const SOURCE_NAME: Record<Candidate["source"], string> = { musicbrainz: "MusicBrainz", deezer: "Deezer", apple_music: "Apple Music" };
+const SOURCE_NAME: Record<Candidate["source"], string> = { musicbrainz: "MUSICBRAINZ", deezer: "DEEZER", apple_music: "APPLE MUSIC" };
 const STATUS_TEXT: Record<DiscoveredLink["status"], string> = {
-  ok: "reachable", dead: "link appears broken", unknown: "could not verify", unchecked: "not checked",
+  ok: "OK", dead: "DEAD", unknown: "UNVERIFIED", unchecked: "UNCHECKED",
 };
 
 export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; parentId: string | null; parentTitle: string | null }) {
@@ -110,17 +109,19 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
   }
 
   return (
-    <div className="card flex flex-col gap-6 p-5 sm:p-6">
-      <div role="tablist" aria-label="How to find your links" className="inline-flex self-start rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1 text-sm">
-        {([["name", "Search by name"], ["link", "Paste a link"]] as const).map(([m, label]) => (
+    <div className="frame flex flex-col gap-6 p-6">
+      <div role="tablist" aria-label="How to find your links" className="inline-flex self-start border border-[var(--line-strong)]">
+        {([["name", "SEARCH BY NAME"], ["link", "PASTE A LINK"]] as const).map(([m, label], idx) => (
           <button
             key={m}
             role="tab"
             type="button"
             aria-selected={mode === m}
             onClick={() => { setMode(m); setError(null); setResult(null); setCandidates(null); }}
-            className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-              mode === m ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            className={`cursor-pointer px-4 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
+              idx === 1 ? "border-l border-[var(--line-strong)]" : ""
+            } ${
+              mode === m ? "bg-[#F4F2EE] text-[#080808]" : "text-[var(--ink-muted)] hover:text-[#F4F2EE]"
             }`}
           >
             {label}
@@ -136,70 +137,59 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
             minLength={2}
             maxLength={100}
             required
-            placeholder={type === "artist" ? "Artist or band name" : "Album or single title (add the artist for better results)"}
+            placeholder={type === "artist" ? "ARTIST OR BAND NAME" : "ALBUM OR SINGLE TITLE"}
             aria-label="Search"
             className="input flex-1"
           />
           <button disabled={busy !== null} className="btn btn-primary">
-            <Icon name="search" size={15} />
-            {busy === "search" ? "Searching…" : "Search"}
+            {busy === "search" ? "SEARCHING…" : "SEARCH →"}
           </button>
         </form>
       ) : (
-        <form onSubmit={fromLink} className="flex flex-col gap-2">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              value={pastedUrl}
-              onChange={(e) => setPastedUrl(e.target.value)}
-              required
-              maxLength={500}
-              type="url"
-              inputMode="url"
-              placeholder={type === "artist" ? "https://open.spotify.com/artist/…" : "https://open.spotify.com/album/…"}
-              aria-label="Public link"
-              className="input flex-1 font-mono text-xs sm:text-sm"
-            />
-            <button disabled={busy !== null} className="btn btn-primary">
-              {busy === "links" ? "Reading…" : "Find links"}
-            </button>
-          </div>
-          <p className="muted text-xs">
-            Paste your public {type === "artist" ? "artist profile" : "album or single"} link from Spotify, Deezer, Apple Music, or SoundCloud.
-          </p>
+        <form onSubmit={fromLink} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={pastedUrl}
+            onChange={(e) => setPastedUrl(e.target.value)}
+            required
+            maxLength={500}
+            type="url"
+            inputMode="url"
+            placeholder={type === "artist" ? "HTTPS://OPEN.SPOTIFY.COM/ARTIST/…" : "HTTPS://OPEN.SPOTIFY.COM/ALBUM/…"}
+            aria-label="Public link"
+            className="input flex-1"
+          />
+          <button disabled={busy !== null} className="btn btn-primary">
+            {busy === "links" ? "READING…" : "FIND →"}
+          </button>
         </form>
       )}
 
       {error && (
-        <p role="alert" className="rounded-xl border border-red-300/60 bg-[var(--danger-soft)] px-3.5 py-2.5 text-sm text-[var(--danger)]">
+        <p role="alert" className="border border-[#FF2A1F] bg-[#FF2A1F]/10 px-3 py-2 font-mono text-xs text-[#FF2A1F]">
           {error}
-        </p>
-      )}
-
-      {candidates && candidates.length > 0 && !result && (
-        <p className="muted text-xs">
-          Not you? Switch to <button type="button" className="font-semibold underline" onClick={() => setMode("link")}>Paste a link</button> or <button type="button" className="font-semibold underline" onClick={startBlank}>start from scratch</button>.
         </p>
       )}
 
       {candidates && !result && (
         candidates.length === 0 ? (
           <p className="muted">
-            No matches found. Try the <button type="button" className="font-semibold underline" onClick={() => setMode("link")}>Paste a link</button> tab, or <button type="button" className="font-semibold underline" onClick={startBlank}>start from scratch</button>.
+            NO MATCHES. <button type="button" className="underline hover:text-[#F4F2EE]" onClick={() => setMode("link")}>PASTE A LINK</button> OR{" "}
+            <button type="button" className="underline hover:text-[#F4F2EE]" onClick={startBlank}>START BLANK</button>.
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-[var(--line)] border border-[var(--line)]">
             {candidates.map((c) => (
               <li key={c.key}>
                 <button
                   onClick={() => choose(c)}
                   disabled={busy !== null}
-                  className="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-left transition hover:border-[var(--accent)]/50 hover:bg-[var(--surface-muted)] disabled:opacity-50"
+                  className="flex w-full cursor-pointer flex-wrap items-center gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-2)] disabled:opacity-40"
                 >
-                  <span className="font-semibold">{c.name}</span>
-                  <span className="chip bg-[var(--surface-muted)] text-[var(--ink-muted)]">{SOURCE_NAME[c.source]}</span>
-                  {c.detail && <span className="text-xs text-[var(--ink-muted)]">{c.detail}</span>}
+                  <span className="font-mono text-sm font-semibold text-[#F4F2EE]">{c.name}</span>
+                  <span className="tag">{SOURCE_NAME[c.source]}</span>
+                  {c.detail && <span className="muted">{c.detail}</span>}
                   {busy === "links" && picked?.key === c.key && (
-                    <span className="ml-auto text-xs font-medium text-[var(--accent-ink)]">Finding links…</span>
+                    <span className="ml-auto font-mono text-[10px] uppercase text-[#FF2A1F]">FINDING…</span>
                   )}
                 </button>
               </li>
@@ -209,47 +199,40 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
       )}
 
       {result && (
-        <section className="flex flex-col gap-4 border-t border-[var(--border)] pt-5">
-          <p className="rounded-xl border border-[var(--amber)]/35 bg-[var(--amber-soft)] p-3.5 text-sm text-amber-950 dark:text-amber-100">
-            Links come from public, community-edited sources and can occasionally be wrong. Review each one before publishing.
-          </p>
-          {result.notice && <p className="card-muted p-3 text-sm">{result.notice}</p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="label">Page title
+        <section className="flex flex-col gap-5 border-t border-[var(--line)] pt-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="label">TITLE
               <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="input" />
             </label>
-            <label className="label">Address
-              <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} maxLength={40} className="input font-mono" />
+            <label className="label">ADDRESS
+              <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} maxLength={40} className="input" />
             </label>
           </div>
-          {rows.length === 0 ? (
-            <p className="muted">No public links found. You can add them right after creating the page.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
+          {rows.length > 0 && (
+            <ul className="divide-y divide-[var(--line)] border border-[var(--line)]">
               {rows.map((r, i) => (
-                <li key={r.url} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
+                <li key={r.url} className="flex flex-wrap items-center gap-3 p-3">
                   <input
                     type="checkbox"
                     checked={r.selected}
                     aria-label={`Include ${r.label}`}
-                    className="size-4 accent-[var(--accent)]"
+                    className="size-4 accent-[#FF2A1F]"
                     onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, selected: e.target.checked } : x)))}
                   />
-                  <PlatformIcon platform={r.platform} size={32} />
+                  <PlatformIcon platform={r.platform} size={30} />
                   <div className="min-w-0 flex-1 basis-40">
                     <input
                       value={r.label}
                       maxLength={80}
                       aria-label="Label"
                       onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                      className="w-full rounded border border-transparent bg-transparent text-sm font-semibold hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none"
+                      className="w-full bg-transparent font-mono text-sm font-semibold text-[#F4F2EE] outline-none"
                     />
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-xs text-[var(--ink-muted)] hover:underline">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-[11px] text-[var(--ink-muted)] hover:underline">
                       {r.url}
                     </a>
                   </div>
-                  <span className={`chip shrink-0 ${r.status === "dead" ? "bg-[var(--danger-soft)] text-[var(--danger)]" : r.confidence === "verified" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "bg-[var(--surface-muted)] text-[var(--ink-muted)]"}`}>
-                    {r.confidence === "suggested" ? "suggested · " : r.confidence === "verified" ? "verified · " : ""}
+                  <span className={`tag ${r.status === "dead" ? "border-[#FF2A1F] text-[#FF2A1F]" : ""}`}>
                     {r.source} · {STATUS_TEXT[r.status]}
                   </span>
                 </li>
@@ -257,8 +240,7 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
             </ul>
           )}
           <button onClick={save} disabled={pending || !title.trim() || !slug} className="btn btn-primary self-start">
-            {pending ? "Creating…" : "Create hub (as draft)"}
-            {!pending && <Icon name="arrow" size={15} />}
+            {pending ? "CREATING…" : "CREATE DRAFT →"}
           </button>
         </section>
       )}
