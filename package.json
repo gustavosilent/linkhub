@@ -8,14 +8,18 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.120.1",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
+    "better-auth": "^1.7.32",
     "next": "16.5.1",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "resend": "^6.51.2",
     "server-only": "^0.0.1",
     "simple-icons": "^16.41.0",
     "undici": "^8.14.1",
@@ -24,6 +28,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

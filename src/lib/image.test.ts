@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isImportableImageHost, sniffImage, storagePathFromUrl } from "./image";
+import { isImportableImageHost, sniffImage, blobPathFromUrl } from "./image";
 
 const bytes = (...n: number[]) => new Uint8Array(n);
 
@@ -20,13 +20,17 @@ describe("sniffImage", () => {
   });
 });
 
-describe("storagePathFromUrl", () => {
-  const ok = "https://abcdefghijklmnop.supabase.co/storage/v1/object/public/page-images/00000000-0000-0000-0000-00000000000a/bg-1.jpg";
+describe("blobPathFromUrl", () => {
+  const host = "abc123.public.blob.vercel-storage.com";
+  const uid = "00000000-0000-0000-0000-00000000000a";
+  const ok = `https://${host}/page-images/${uid}/bg-1.jpg`;
   it("extracts only our own object paths", () => {
-    expect(storagePathFromUrl(ok)).toBe("00000000-0000-0000-0000-00000000000a/bg-1.jpg");
-    expect(storagePathFromUrl("https://evil.example/storage/v1/object/public/page-images/00000000-0000-0000-0000-00000000000a/x.jpg")).toBeNull();
-    expect(storagePathFromUrl(ok.replace("bg-1.jpg", "../../etc"))).toBeNull();
-    expect(storagePathFromUrl(null)).toBeNull();
+    expect(blobPathFromUrl(ok, host)).toBe(`page-images/${uid}/bg-1.jpg`);
+    expect(blobPathFromUrl(ok, "other.public.blob.vercel-storage.com")).toBeNull();
+    expect(blobPathFromUrl(`https://evil.example/page-images/${uid}/x.jpg`, host)).toBeNull();
+    expect(blobPathFromUrl(`https://${host}.evil.example/page-images/${uid}/x.jpg`, undefined)).toBeNull();
+    expect(blobPathFromUrl(ok.replace("bg-1.jpg", "../../etc"), host)).toBeNull();
+    expect(blobPathFromUrl(null, host)).toBeNull();
   });
 });
 

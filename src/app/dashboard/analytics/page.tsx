@@ -1,21 +1,22 @@
 import { requireUser } from "@/lib/auth";
+import { asUser } from "@/lib/db";
 
 export const metadata = { title: "Analytics · LinkHub" };
 
 interface Stat { page_id: string; link_id: string; day: string; clicks: number }
 
 export default async function Analytics() {
-  const { supabase, user } = await requireUser();
-  const { data: pages } = await supabase.from("pages").select("id, title").eq("owner_id", user.id);
-  const pageIds = (pages ?? []).map((p) => p.id as string);
-  const [{ data: stats }, { data: links }] = await Promise.all([
-    supabase.rpc("click_stats", { p_days: 30 }),
+  const { user } = await requireUser();
+  const { pages, rows, links } = await asUser(user.id, async (db) => {
+    const { rows: pages } = await db.query<{ id: string; title: string }>("select id, title from pages where owner_id = $1", [user.id]);
+    const { rows } = await db.query<Stat>("select page_id, link_id, day::text as day, clicks::int as clicks from click_stats(30)");
     // RLS also exposes OTHER people's published links, so scope explicitly to the caller's pages.
-    pageIds.length ? supabase.from("links").select("id, label, page_id").in("page_id", pageIds) : Promise.resolve({ data: [] }),
-  ]);
-  const rows = (stats ?? []) as Stat[];
-  const pageTitle = new Map((pages ?? []).map((p) => [p.id as string, p.title as string]));
-  const linkInfo = new Map((links ?? []).map((l) => [l.id as string, l]));
+    const { rows: links } = await db.query<{ id: string; label: string; page_id: string }>(
+      "select id, label, page_id from links where page_id = any($1::uuid[])", [pages.map((p) => p.id)]);
+    return { pages, rows, links };
+  });
+  const pageTitle = new Map(pages.map((p) => [p.id, p.title]));
+  const linkInfo = new Map(links.map((l) => [l.id, l]));
 
   const total = rows.reduce((n, r) => n + Number(r.clicks), 0);
   const byLink = new Map<string, number>();
@@ -50,7 +51,7 @@ export default async function Analytics() {
               return (
                 <tr key={id} className="border-t border-zinc-200 dark:border-zinc-800">
                   <td className="py-2">{l?.label ?? "(deleted link)"}</td>
-                  <td>{l ? pageTitle.get(l.page_id as string) ?? "" : ""}</td>
+                  <td>{l ? pageTitle.get(l.page_id) ?? "" : ""}</td>
                   <td className="text-right tabular-nums">{n}</td>
                 </tr>
               );

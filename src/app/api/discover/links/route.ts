@@ -2,15 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { discoverArtist, discoverRelease, isMbid, MusicBrainzError } from "@/lib/discovery";
 import { rateLimit } from "@/lib/ratelimit";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth";
 
 export const maxDuration = 60;
 
 const body = z.object({ type: z.enum(["artist", "release"]), mbid: z.string().refine(isMbid, "Invalid id") });
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!rateLimit(`links:${user.id}`, 6, 60_000)) {
     return NextResponse.json({ error: "Too many requests. Slow down." }, { status: 429 });

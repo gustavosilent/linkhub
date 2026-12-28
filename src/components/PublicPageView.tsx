@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { PLATFORM_LABELS, type Platform } from "@/lib/discovery/types";
+import { siteUrl } from "@/lib/env";
 import type { PublicLink, PublicPage } from "@/lib/public-pages";
 
 const platformName = (p: string) => PLATFORM_LABELS[p as Platform] ?? "Link";
@@ -14,11 +15,6 @@ function fallbackGradient(seed: string): string {
 }
 
 function Background({ page }: { page: PublicPage }) {
-  if (page.backgroundUrl?.startsWith("http://")) {
-    // Local development storage only (plain http): skip the image optimiser.
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={page.backgroundUrl} alt="" className="h-full w-full object-cover" />;
-  }
   if (page.backgroundUrl) {
     return <Image src={page.backgroundUrl} alt="" fill priority sizes="100vw" className="object-cover" />;
   }
@@ -37,12 +33,28 @@ function LinkAnchor({ l, children, className }: { l: PublicLink; children: React
   return <a href={`/r/${l.id}`} rel="noopener noreferrer" className={className}>{children}</a>;
 }
 
+/** schema.org data so search engines and assistants can tell which profiles belong to this artist or release. */
+function StructuredData({ page }: { page: PublicPage }) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": page.isRelease ? "MusicAlbum" : "MusicGroup",
+    name: page.title,
+    url: `${siteUrl()}/${page.rootSlug}${page.isRelease ? `/${page.slug}` : ""}`,
+    ...(page.bio ? { description: page.bio } : {}),
+    ...(page.isRelease ? { byArtist: { "@type": "MusicGroup", name: page.rootTitle } } : {}),
+    sameAs: page.links.map((l) => l.url),
+  };
+  // "<" is escaped so user text can never close the script element.
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
+}
+
 export function PublicPageView({ page }: { page: PublicPage }) {
   const featured = page.links.find((l) => l.featured) ?? null;
   const rest = page.links.filter((l) => l !== featured);
 
   return (
     <div className="relative isolate flex min-h-dvh flex-1 flex-col text-white">
+      <StructuredData page={page} />
       <div className="fixed inset-0 -z-20 overflow-hidden bg-zinc-950" aria-hidden="true"><Background page={page} /></div>
       <div className="fixed inset-0 -z-10 bg-gradient-to-b from-black/15 via-black/45 to-black/85" aria-hidden="true" />
 
@@ -109,7 +121,12 @@ export function PublicPageView({ page }: { page: PublicPage }) {
 
         {page.links.length === 0 && page.releases.length === 0 && <p className="text-sm text-white/70">Links coming soon.</p>}
       </main>
-      <footer className="pb-6 text-center text-xs text-white/50">Made with LinkHub</footer>
+      <footer className="pb-6 text-center text-xs text-white/50">
+        Made with LinkHub · <Link href="/privacy" className="hover:underline">Privacy</Link>
+        {process.env.CONTACT_EMAIL && (
+          <> · <a className="hover:underline" href={`mailto:${process.env.CONTACT_EMAIL}?subject=${encodeURIComponent(`Report: /${page.rootSlug}${page.isRelease ? `/${page.slug}` : ""}`)}`}>Report</a></>
+        )}
+      </footer>
     </div>
   );
 }

@@ -4,7 +4,7 @@ Link-in-bio pages and smart links for musicians, with **automatic discovery** of
 Search an artist or release → LinkHub looks up public links → you review, reorder and publish → clicks are counted
 (no cookies, no IP addresses stored).
 
-Next.js 16 (App Router, Cache Components) · Supabase (Postgres, Auth, RLS) · Vercel · GitHub Actions.
+Next.js 16 (App Router, Cache Components) · Neon Postgres (RLS) · Better Auth · Vercel Blob · Resend · Vercel · GitHub Actions.
 
 ## How discovery works
 
@@ -20,41 +20,74 @@ Discovered links are **suggestions**: nothing is published until the owner revie
 
 ## Environment variables
 
-Set in `.env.local` for development and in Vercel → Settings → Environment Variables for deployments. Never commit them.
+Set in Vercel → Settings → Environment Variables (and `.env.local` for development). Never commit them.
 
-| Name | Scope | Purpose |
+| Name | Source | Purpose |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | public | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public | Supabase anon/publishable key (RLS protects data) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Bypasses RLS; used only to record clicks and resolve `/r/[id]` |
-| `NEXT_PUBLIC_SITE_URL` | public | Deployed base URL (auth redirects, OG tags) |
-| `MUSICBRAINZ_USER_AGENT` | server | Required by MusicBrainz policy, e.g. `LinkHub/0.1 (https://github.com/OWNER/REPO)` |
-| `ODESLI_API_KEY` | server, optional | Enables Odesli expansion |
+| `PGHOST`, `PGDATABASE` | Neon integration | Database the app connects to (per preview branch) |
+| `DATABASE_URL_UNPOOLED` | Neon integration | **Owner** connection, for migrations only. The app never reads it |
+| `APP_DB_PASSWORD` | generated | Password of the restricted `linkhub_app` role |
+| `BETTER_AUTH_SECRET` | generated (`openssl rand -base64 32`) | Signs session cookies |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Resend | Sign-in emails; the sender domain must be verified in Resend |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store | Background image uploads |
+| `BLOB_PUBLIC_HOST` | Vercel Blob store | `<store>.public.blob.vercel-storage.com`, used by Next/Image (build time) |
+| `NEXT_PUBLIC_SITE_URL` | you | Deployed base URL (sign-in links, OG tags) |
+| `ADMIN_PASSWORD` | you (16+ characters, from a password manager) | Unlocks `/admin`. Admin is off without it |
+| `CONTACT_EMAIL` | you | Shown on `/privacy` and used by the "Report" link (read at build time) |
+| `NEXT_PUBLIC_EMAIL_CODE_LOGIN` | optional | `1` adds a typed code to the sign-in email |
+| `MUSICBRAINZ_USER_AGENT` | you | Required by MusicBrainz policy, e.g. `LinkHub/0.1 (https://github.com/OWNER/REPO)` |
+| `ODESLI_API_KEY` | optional | Enables Odesli expansion |
 
 ## Setup
 
-1. Create a Supabase project. In **SQL editor** run `supabase/migrations/0001_init.sql` (or `supabase db push`).
-2. Supabase → Authentication → URL Configuration: set Site URL to `NEXT_PUBLIC_SITE_URL` and add `<SITE_URL>/auth/complete` to Redirect URLs (also your Vercel preview domain if you want sign-in on previews). Migrations `0002`/`0003` add page backgrounds (Storage bucket `page-images`) and featured links.
-3. `npm ci && npm run dev`.
+Local development needs a Postgres 17+ (Docker is enough):
 
-Scripts: `npm run lint | typecheck | test | build`.
+```bash
+docker run -d --name linkhub-pg -e POSTGRES_PASSWORD=dev -p 127.0.0.1:5432:5432 postgres:17-alpine
+MIGRATION_DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/postgres APP_DB_PASSWORD=dev npm run db:migrate
+```
 
-DB tests (needs Docker): see `supabase/tests/`. CI runs them against Postgres 16 with a small shim of Supabase's `auth` schema.
+`.env.local`: `DATABASE_APP_URL=postgres://linkhub_app:dev@127.0.0.1:5432/postgres` and a random `BETTER_AUTH_SECRET`. Then `npm ci && npm run dev`. Without `RESEND_API_KEY`, development prints the sign-in link in the terminal.
+
+Schema changes: add a new file in `db/migrations/`, then run `npm run db:migrate` with the owner connection **before** deploying code that needs it.
+
+Scripts: `npm run lint | typecheck | test | build | db:migrate`. RLS tests: run `db/tests/rls.sql` with `psql` as superuser on a freshly migrated, throwaway database (CI does this).
 
 ## Deploy (Vercel + GitHub)
 
-Push to GitHub, import the repo in Vercel, add the environment variables above, deploy. Every PR gets a preview deployment; `main` deploys to production.
+Import the repo in Vercel, connect Neon and a public Blob store, add the environment variables above, run the migrations, deploy. Every PR gets a preview deployment; `main` deploys to production.
+
+Moving an existing Supabase installation: see `scripts/migration/README.md`.
+
+## Moderation and limits
+
+- `/admin`: users, pages, links, click counts and today's email use. It can remove or restore a page or link and suspend a user. It cannot edit content or sign in as anyone.
+- Sign-in emails are capped at 90% of Resend's free plan: 90 a day and 2,700 a month (`src/lib/mail-quota.ts`). The sign-in page then shows a countdown to the reset.
+- `/privacy` describes what is stored. Update it whenever that changes, and have it reviewed before opening to the public.
+
+## Pending before public launch
+
+- [ ] **Public domain** (not chosen yet). Then: add it in Vercel, set `NEXT_PUBLIC_SITE_URL`, verify it in Resend and set `EMAIL_FROM` to an address on it. Without a verified sending domain, Resend delivers only to the Resend account's own address, so **nobody else can sign up**.
+- [ ] `ADMIN_PASSWORD` and `CONTACT_EMAIL` set for Production and Preview.
+- [ ] Privacy and rules page reviewed for LGPD and GDPR.
+- [ ] Neon preview branching enabled, so previews stop using the production database.
+- [ ] Cutover from Supabase (`scripts/migration/README.md`).
+
+## Search and AI discovery
+
+`/robots.txt`, `/sitemap.xml` and `/llms.txt` list the published pages (previews are blocked from indexing), and each page carries schema.org data with its profile links. `llms.txt` is a proposed convention: it does not guarantee that any assistant will use it.
 
 ## Security and privacy notes
 
-- All tables use RLS; anonymous users can read only published pages and visible links, and can write nothing.
+- App tables use RLS. The app logs in as `linkhub_app`, which can read no app data until a transaction switches to a narrower role (anonymous, signed-in owner, or click writer). Anonymous visitors read only published pages and visible links.
+- Better Auth's tables are readable by the app login role only, never by the per-request roles.
+- The only auth endpoint exposed over HTTP is magic-link verification. Sending links and checking codes go through server actions with database-backed limits.
 - `/r/[id]` redirects only to stored, re-validated `https` URLs of published pages.
 - Link checking uses an SSRF guard: public `https` only, every redirect hop re-validated, and the resolved IP is checked at connect time.
 - Clicks store: timestamp, country (from the Vercel header), referrer *host*, coarse device class. Bots and prefetches are skipped.
 - Rate limiting is in-memory per serverless instance (best effort). Replace with a shared store if abuse appears.
 - CSP currently sets only the nonce-free directives (`frame-ancestors`, `base-uri`, `form-action`, `object-src`); a script-src policy needs per-request nonces.
-- Sign-in is by emailed magic link. It uses Supabase's implicit flow on purpose, so the link works on any device or browser (e.g. a phone's mail app). The session travels in the URL fragment to `/auth/complete`, which stores it in cookies. One-time, expires quickly.
-- Typing a code instead of clicking needs a custom email template (`supabase/templates/`), which Supabase only allows on a paid plan or with custom SMTP. Once available: push the templates, set `NEXT_PUBLIC_EMAIL_CODE_LOGIN=1`.
+- Sign-in is by emailed magic link (Better Auth): one-time, valid 10 minutes, stored hashed, and it works on any device or browser.
 
 ## Known limits (v1)
 
