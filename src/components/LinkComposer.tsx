@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { categoryForPlatform, LINK_CATEGORIES, PLATFORM_GROUPS } from "@/lib/categories";
 import { detectPlatform } from "@/lib/discovery/platforms";
 import { PLATFORM_LABELS, type Platform } from "@/lib/discovery/types";
+import { cleanPastedUrl } from "@/lib/paste";
 
 export interface ComposerLink {
   label: string;
@@ -15,7 +16,7 @@ export interface ComposerLink {
   section: string | null;
 }
 
-/** Sharp Swiss link composer with live platform detection and one-click categories. */
+/** Sharp Swiss link composer with live platform detection, smart paste, and one-click categories. */
 export function LinkComposer({
   action,
   link,
@@ -36,6 +37,7 @@ export function LinkComposer({
   const [platformChoice, setPlatformChoice] = useState(link?.platform ?? "auto");
   const [section, setSection] = useState(link?.section ?? "");
   const [sectionTouched, setSectionTouched] = useState(Boolean(link?.section));
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [showCustom, setShowCustom] = useState(
     Boolean(
       link?.section &&
@@ -52,12 +54,44 @@ export function LinkComposer({
   const curatedNames = new Set(LINK_CATEGORIES.map((c) => c.name.toLowerCase()));
   const customExisting = existingSections.filter((s) => !curatedNames.has(s.toLowerCase()));
 
-  function handleUrlChange(next: string) {
+  function applyUrl(next: string) {
     setUrl(next);
+    setPasteNotice(null);
     if (!sectionTouched && next.trim().length >= 4) {
       const p = detectPlatform(next);
       const cat = categoryForPlatform(p);
       if (cat) setSection(cat.name);
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const raw = e.clipboardData.getData("text/plain");
+    if (!raw) return;
+    const cleaned = cleanPastedUrl(raw);
+    if (cleaned === raw) return; // let native paste run untouched for already-clean URLs
+
+    e.preventDefault();
+    const el = e.currentTarget;
+    const hasSelection = el.selectionStart !== null && el.selectionEnd !== null && el.selectionStart !== el.selectionEnd;
+    if (hasSelection && el.value.length > 0 && !/^https?:\/\//i.test(cleaned)) {
+      const next = el.value.slice(0, el.selectionStart!) + cleaned + el.value.slice(el.selectionEnd!);
+      applyUrl(next);
+    } else {
+      applyUrl(cleaned);
+    }
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      const raw = await navigator.clipboard.readText();
+      const cleaned = cleanPastedUrl(raw);
+      if (cleaned) {
+        applyUrl(cleaned);
+      } else {
+        setPasteNotice("Clipboard is empty.");
+      }
+    } catch {
+      setPasteNotice("Use Ctrl/⌘+V or long-press Paste inside the URL field.");
     }
   }
 
@@ -70,31 +104,64 @@ export function LinkComposer({
   return (
     <form id={id} action={action} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="label sm:col-span-2">
-          <span className="flex flex-wrap items-center justify-between gap-2">
-            <span>URL</span>
-            {url.trim().length >= 4 && (
-              <span className="inline-flex items-center gap-1.5 border border-[var(--line-strong)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#F4F2EE]">
-                <PlatformIcon platform={effectivePlatform} size={16} />
-                <span>{PLATFORM_LABELS[effectivePlatform]}</span>
-                {suggestedCategory && (
-                  <span className="text-[#FF2A1F]">/ {suggestedCategory.name}</span>
-                )}
-              </span>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
+            <label htmlFor={`${id ?? "link"}-url`} className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              URL
+            </label>
+            <div className="flex items-center gap-2">
+              {url.trim().length >= 4 && (
+                <span className="inline-flex items-center gap-1.5 border border-[var(--line-strong)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#F4F2EE]">
+                  <PlatformIcon platform={effectivePlatform} size={16} />
+                  <span>{PLATFORM_LABELS[effectivePlatform]}</span>
+                  {suggestedCategory && (
+                    <span className="text-[#FF2A1F]">/ {suggestedCategory.name}</span>
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-stretch border border-[var(--line-strong)] bg-[var(--surface)] focus-within:border-[var(--ink)]">
+            <input
+              id={`${id ?? "link"}-url`}
+              type="text"
+              name="url"
+              value={url}
+              onChange={(e) => applyUrl(e.target.value)}
+              onPaste={handlePaste}
+              placeholder="https://github.com/you or example.com"
+              required
+              maxLength={2048}
+              inputMode="url"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="w-full min-w-0 bg-transparent px-3.5 py-2.5 font-mono text-base font-normal normal-case tracking-normal text-[var(--ink)] placeholder:text-[var(--ink-dim)] outline-none sm:text-sm"
+            />
+            {url ? (
+              <button
+                type="button"
+                onClick={() => applyUrl("")}
+                aria-label="Clear URL"
+                className="shrink-0 cursor-pointer border-l border-[var(--line)] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] transition hover:bg-[var(--surface-2)] hover:text-[#F4F2EE]"
+              >
+                ×
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={pasteFromClipboard}
+                className="shrink-0 cursor-pointer border-l border-[var(--line)] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] transition hover:bg-[var(--surface-2)] hover:text-[#F4F2EE]"
+              >
+                PASTE
+              </button>
             )}
-          </span>
-          <input
-            name="url"
-            value={url}
-            onChange={(e) => handleUrlChange(e.target.value)}
-            placeholder="HTTPS://GITHUB.COM/YOU OR ANY URL"
-            required
-            maxLength={2048}
-            inputMode="url"
-            autoCapitalize="none"
-            className="input"
-          />
-        </label>
+          </div>
+          {pasteNotice && (
+            <p className="font-mono text-[11px] text-[var(--ink-muted)]">{pasteNotice}</p>
+          )}
+        </div>
 
         <label className="label">
           <span>
@@ -104,8 +171,9 @@ export function LinkComposer({
             name="label"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="NAME"
+            placeholder="Display name (optional)"
             maxLength={80}
+            autoComplete="off"
             className="input"
           />
         </label>
@@ -119,10 +187,10 @@ export function LinkComposer({
             className="input"
           >
             <option value="auto">
-              AUTO ({url.trim().length >= 4 ? PLATFORM_LABELS[detected].toUpperCase() : "DETECT"})
+              Auto ({url.trim().length >= 4 ? PLATFORM_LABELS[detected] : "Detect"})
             </option>
             {PLATFORM_GROUPS.map((group) => (
-              <optgroup key={group.label} label={group.label.toUpperCase()}>
+              <optgroup key={group.label} label={group.label}>
                 {group.platforms.map((p) => (
                   <option key={p} value={p}>
                     {PLATFORM_LABELS[p]}
@@ -222,8 +290,9 @@ export function LinkComposer({
             value={section}
             onChange={(e) => setSection(e.target.value)}
             maxLength={40}
-            placeholder="CUSTOM CATEGORY NAME"
+            placeholder="Custom category name"
             aria-label="Custom category name"
+            autoComplete="off"
             className="input mt-1 max-w-xs"
           />
         )}

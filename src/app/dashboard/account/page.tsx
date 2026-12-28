@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
 import { deleteAccount } from "./actions";
 
-export const metadata = { title: "ACCOUNT — LINKHUB" };
+export const metadata = { title: "Account" };
 
 export default async function Account({ searchParams }: PageProps<"/dashboard/account">) {
   const sp = await searchParams;
@@ -26,7 +26,7 @@ export default async function Account({ searchParams }: PageProps<"/dashboard/ac
         <p className="kicker">
           <span className="text-[#FF2A1F]">03</span> / ACCOUNT
         </p>
-        <h1 className="poster text-5xl sm:text-6xl">
+        <h1 className="heading break-all text-2xl sm:text-4xl">
           {user.email}
         </h1>
         <p className="kicker">PASSWORDLESS EMAIL LOGIN</p>

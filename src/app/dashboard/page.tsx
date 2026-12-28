@@ -8,7 +8,7 @@ import { asUser } from "@/lib/db";
 import { siteUrl } from "@/lib/env";
 import { togglePublished } from "./actions";
 
-export const metadata = { title: "HUB — LINKHUB" };
+export const metadata = { title: "Hub" };
 
 interface PageRow {
   id: string;
@@ -53,7 +53,7 @@ export default async function Dashboard() {
     return (
       <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.1fr]">
         <div className="flex flex-col gap-5">
-          <p className="kicker">
+          <p className="kicker break-all">
             <span className="text-[#FF2A1F]">01</span> / SETUP · {user.email}
           </p>
           <h1 className="poster text-5xl sm:text-6xl">
@@ -115,7 +115,7 @@ export default async function Dashboard() {
                 </p>
                 <span className="font-mono text-xs text-[var(--ink-muted)]">/{primary.slug}</span>
               </div>
-              <h1 className="poster text-4xl sm:text-6xl">{primary.title}</h1>
+              <h1 className="poster break-words text-4xl sm:text-6xl">{primary.title}</h1>
               {primary.bio && (
                 <p className="max-w-xl font-mono text-xs leading-relaxed text-[var(--ink-muted)]">
                   {primary.bio}

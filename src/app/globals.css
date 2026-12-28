@@ -19,6 +19,23 @@
   --live: #22c55e;
 }
 
+@layer base {
+  input,
+  textarea,
+  select {
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  /* Prevent iOS Safari / mobile browsers from auto-zooming on input focus. */
+  @media (max-width: 639px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+}
+
 @layer components {
   .poster {
     @apply font-display font-black uppercase leading-[0.88] tracking-[-0.045em] text-[var(--ink)];
@@ -51,7 +68,7 @@
     @apply inline-flex size-8 cursor-pointer items-center justify-center rounded-none border border-transparent text-[var(--ink-muted)] transition hover:border-[var(--line-strong)] hover:text-[var(--ink)] focus-visible:outline-1 focus-visible:outline-[var(--red)] disabled:cursor-default disabled:opacity-25 disabled:hover:border-transparent;
   }
   .input {
-    @apply w-full rounded-none border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 font-mono text-sm font-normal text-[var(--ink)] placeholder:text-[var(--ink-dim)] outline-none transition focus:border-[var(--ink)];
+    @apply w-full rounded-none border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 font-mono text-base font-normal normal-case tracking-normal text-[var(--ink)] placeholder:text-[var(--ink-dim)] outline-none transition focus:border-[var(--ink)] sm:text-sm;
   }
   .label {
     @apply flex flex-col gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)];

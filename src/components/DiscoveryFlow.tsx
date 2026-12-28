@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { createPage } from "@/app/dashboard/actions";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import type { Candidate, DiscoveredLink, DiscoveryResult } from "@/lib/discovery/types";
+import { cleanPastedUrl } from "@/lib/paste";
 import { slugify } from "@/lib/slug";
 
 type Kind = "artist" | "release";
@@ -76,9 +77,11 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
   async function fromLink(e: React.FormEvent) {
     e.preventDefault();
     setError(null); setBusy("links"); setCandidates(null); setPicked(null); setResult(null);
+    const cleaned = cleanPastedUrl(pastedUrl);
+    const target = /^[a-z][a-z0-9+.-]*:/i.test(cleaned) ? cleaned : `https://${cleaned}`;
     try {
       const res = await fetch("/api/discover/from-url", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, url: pastedUrl }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, url: target }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Could not read that link");
@@ -150,11 +153,23 @@ export function DiscoveryFlow({ type, parentId, parentTitle }: { type: Kind; par
           <input
             value={pastedUrl}
             onChange={(e) => setPastedUrl(e.target.value)}
+            onPaste={(e) => {
+              const raw = e.clipboardData.getData("text/plain");
+              const cleaned = cleanPastedUrl(raw);
+              if (cleaned && cleaned !== raw) {
+                e.preventDefault();
+                setPastedUrl(cleaned);
+              }
+            }}
             required
             maxLength={500}
-            type="url"
+            type="text"
             inputMode="url"
-            placeholder={type === "artist" ? "HTTPS://OPEN.SPOTIFY.COM/ARTIST/…" : "HTTPS://OPEN.SPOTIFY.COM/ALBUM/…"}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={type === "artist" ? "https://open.spotify.com/artist/…" : "https://open.spotify.com/album/…"}
             aria-label="Public link"
             className="input flex-1"
           />

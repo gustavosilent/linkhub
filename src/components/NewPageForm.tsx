@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createPage } from "@/app/dashboard/actions";
+import { cleanPastedSlug } from "@/lib/paste";
 import { slugify } from "@/lib/slug";
 
-/** Minimal Swiss form: 3 fields only. No clutter. */
+/** Minimal Swiss form: 3 fields only, mobile-safe fonts, smart URL/name paste into address. */
 export function NewPageForm({
   parentId,
   prefix,
@@ -22,6 +23,18 @@ export function NewPageForm({
   const [slug, setSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const address = slug ?? slugify(title);
+
+  function handleSlugChange(val: string) {
+    const normalized = val.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, 40);
+    setSlug(normalized);
+  }
+
+  function handleSlugPaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const raw = e.clipboardData.getData("text/plain");
+    if (!raw) return;
+    e.preventDefault();
+    setSlug(cleanPastedSlug(raw));
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,7 +70,8 @@ export function NewPageForm({
           onChange={(e) => setTitle(e.target.value)}
           required
           maxLength={120}
-          placeholder={parentId ? "PROJECT / ALBUM / EVENT" : "YOUR NAME OR STUDIO"}
+          placeholder={parentId ? "Project, album, or event" : "Alex Rivera"}
+          autoComplete="off"
           className="input"
         />
       </label>
@@ -65,22 +79,25 @@ export function NewPageForm({
       <label className="label">
         ADDRESS
         <div className="flex items-stretch border border-[var(--line-strong)] bg-[var(--surface)] focus-within:border-[var(--ink)]">
-          <span className="hidden items-center border-r border-[var(--line)] bg-[var(--surface-2)] px-3 font-mono text-xs text-[var(--ink-muted)] sm:inline-flex">
+          <span className="hidden items-center border-r border-[var(--line)] bg-[var(--surface-2)] px-3 font-mono text-xs normal-case tracking-normal text-[var(--ink-muted)] sm:inline-flex">
             {prefix}
           </span>
           <input
             value={address}
-            onChange={(e) => setSlug(e.target.value.toLowerCase())}
+            onChange={(e) => handleSlugChange(e.target.value)}
+            onPaste={handleSlugPaste}
             required
-            maxLength={40}
+            autoComplete="off"
+            autoCorrect="off"
             autoCapitalize="none"
-            placeholder="your-url"
-            className="w-full bg-transparent px-3.5 py-2.5 font-mono text-sm text-[#F4F2EE] outline-none placeholder:text-[var(--ink-dim)]"
+            spellCheck={false}
+            placeholder="your-address"
+            className="w-full min-w-0 bg-transparent px-3.5 py-2.5 font-mono text-base font-normal normal-case tracking-normal text-[#F4F2EE] outline-none placeholder:text-[var(--ink-dim)] sm:text-sm"
           />
         </div>
-        <span className="font-mono text-[11px] font-normal normal-case tracking-normal text-[var(--ink-dim)]">
+        <span className="break-all font-mono text-[11px] font-normal normal-case tracking-normal text-[var(--ink-dim)]">
           {prefix}
-          <span className="text-[var(--ink-muted)]">{address || "your-url"}</span>
+          <span className="text-[var(--ink-muted)]">{address || "your-address"}</span>
         </span>
       </label>
 

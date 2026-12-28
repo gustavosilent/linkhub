@@ -41,18 +41,38 @@ function LinkAnchor({ l, children, className }: { l: PublicLink; children: React
   );
 }
 
-/** schema.org data so search engines and assistants can tell what this page collects. */
+/** schema.org data so search engines and assistants understand what this hub collects. */
 function StructuredData({ page }: { page: PublicPage }) {
   const urls = page.links.map((l) => l.url);
-  const data = {
-    "@context": "https://schema.org",
-    "@type": page.isMusic ? (page.isRelease ? "MusicAlbum" : "MusicGroup") : "CollectionPage",
-    name: page.title,
-    url: `${siteUrl()}/${page.rootSlug}${page.isRelease ? `/${page.slug}` : ""}`,
-    ...(page.bio ? { description: page.bio } : {}),
-    ...(page.isMusic && page.isRelease ? { byArtist: { "@type": "MusicGroup", name: page.rootTitle } } : {}),
-    ...(page.isMusic ? { sameAs: urls } : { significantLink: urls }),
-  };
+  const url = `${siteUrl()}/${page.rootSlug}${page.isRelease ? `/${page.slug}` : ""}`;
+  const image = page.backgroundUrl || page.profileUrl || page.artworkUrl || undefined;
+  const data = page.isMusic
+    ? {
+        "@context": "https://schema.org",
+        "@type": page.isRelease ? "MusicAlbum" : "MusicGroup",
+        name: page.title,
+        url,
+        ...(page.bio ? { description: page.bio } : {}),
+        ...(image ? { image } : {}),
+        ...(page.isRelease ? { byArtist: { "@type": "MusicGroup", name: page.rootTitle } } : {}),
+        sameAs: urls,
+      }
+    : {
+        "@context": "https://schema.org",
+        "@type": "ProfilePage",
+        name: page.title,
+        url,
+        ...(page.bio ? { description: page.bio } : {}),
+        ...(image ? { image } : {}),
+        mainEntity: {
+          "@type": "Thing",
+          name: page.title,
+          url,
+          ...(page.bio ? { description: page.bio } : {}),
+          sameAs: urls,
+        },
+        significantLink: urls,
+      };
   return (
     <script
       type="application/ld+json"
@@ -100,7 +120,7 @@ export function PublicPageView({ page }: { page: PublicPage }) {
               ← {page.rootTitle}
             </Link>
           )}
-          <h1 className="poster text-[clamp(2.75rem,8vw,5rem)] leading-[0.88]">{page.title}</h1>
+          <h1 className="poster w-full break-words text-[clamp(2.5rem,8vw,5rem)] leading-[0.88]">{page.title}</h1>
           {page.bio && (
             <p className="max-w-lg whitespace-pre-line font-mono text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
               {page.bio}

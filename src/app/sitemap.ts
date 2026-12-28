@@ -7,8 +7,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection(); // request-time only: the build needs no database
   const base = siteUrl();
   return [
-    { url: base },
-    { url: `${base}/privacy` },
-    ...(await listPublicPages()).map((p) => ({ url: `${base}/${p.path}`, lastModified: p.updatedAt })),
+    { url: base, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/privacy`, changeFrequency: "monthly", priority: 0.3 },
+    ...(await listPublicPages()).map((p) => ({
+      url: `${base}/${p.path}`,
+      lastModified: p.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
   ];
 }
