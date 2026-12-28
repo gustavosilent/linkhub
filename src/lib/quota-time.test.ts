@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRemaining, nextQuotaReset } from "./quota-time";
+import { formatRemaining, nextMonthStart, nextQuotaReset } from "./quota-time";
 
 describe("nextQuotaReset", () => {
   it.each([
@@ -14,4 +14,11 @@ describe("formatRemaining", () => {
     expect(formatRemaining(3 * 3600_000 + 5 * 60_000 + 9_000)).toBe("03:05:09");
     expect(formatRemaining(-5)).toBe("00:00:00");
   });
+});
+
+describe("monthly reset", () => {
+  it("is the first of the next month, across years", () => {
+    expect(new Date(nextMonthStart(Date.parse("2026-12-31T23:59:59Z"))).toISOString()).toBe("2027-01-01T00:00:00.000Z");
+  });
+  it("shows days for long waits", () => expect(formatRemaining(5 * 86_400_000)).toBe("5 days"));
 });

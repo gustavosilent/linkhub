@@ -51,7 +51,7 @@ async function rootSlugOf(db: Db, userId: string, pageId: string): Promise<strin
 }
 
 /** Uploads validated image bytes to the caller's own folder and returns its public URL. */
-async function storeBackground(userId: string, pageId: string, bytes: Uint8Array): Promise<{ url: string } | { error: string }> {
+async function storeImage(userId: string, pageId: string, bytes: Uint8Array): Promise<{ url: string } | { error: string }> {
   if (bytes.byteLength === 0) return { error: "That file is empty." };
   if (bytes.byteLength > MAX_IMAGE_BYTES) return { error: "Image is too large (max 4 MB)." };
   const kind = sniffImage(bytes);
@@ -65,18 +65,21 @@ async function storeBackground(userId: string, pageId: string, bytes: Uint8Array
 }
 
 /** A leftover file is harmless, so failing to delete it must not fail the user's action. */
-async function removeStoredBackground(userId: string, url: string | null | undefined) {
+async function removeStoredImage(userId: string, url: string | null | undefined) {
   await removePageImage(userId, url).catch((e) => console.error("image delete failed", message(e)));
 }
 
-/** Sets background_url and returns the previous value, or undefined if the page is not the caller's. */
-async function swapBackground(userId: string, pageId: string, url: string | null): Promise<string | null | undefined> {
+type ImageColumn = "background_url" | "profile_url";
+
+/** Sets an image column and returns the previous value, or undefined if the page is not the caller's. */
+async function swapImage(userId: string, pageId: string, column: ImageColumn, url: string | null): Promise<string | null | undefined> {
   return asUser(userId, async (db) => {
-    const { rows: [before] } = await db.query<{ background_url: string | null }>(
-      "select background_url from pages where id = $1 and owner_id = $2 for update", [pageId, userId]);
+    // `column` is one of two literals, never user input.
+    const { rows: [before] } = await db.query<{ url: string | null }>(
+      `select ${column} as url from pages where id = $1 and owner_id = $2 for update`, [pageId, userId]);
     if (!before) return undefined;
-    await db.query("update pages set background_url = $1 where id = $2", [url, pageId]);
-    return before.background_url;
+    await db.query(`update pages set ${column} = $1 where id = $2`, [url, pageId]);
+    return before.url;
   });
 }
 
@@ -127,8 +130,8 @@ export async function createPage(raw: unknown): Promise<Result<{ id: string }>> 
   if (input.imageUrl && isImportableImageHost(input.imageUrl)) {
     try {
       const bytes = await safeFetchBuffer(input.imageUrl, { maxBytes: MAX_IMAGE_BYTES });
-      const stored = bytes ? await storeBackground(user.id, created.id, bytes) : null;
-      if (stored && "url" in stored) await swapBackground(user.id, created.id, stored.url);
+      const stored = bytes ? await storeImage(user.id, created.id, bytes) : null;
+      if (stored && "url" in stored) await swapImage(user.id, created.id, "background_url", stored.url);
     } catch {
       /* the page is still created without a background */
     }
@@ -171,24 +174,29 @@ export async function deletePage(pageId: string): Promise<void> {
   const rootSlug = await asUser(user.id, async (db) => {
     const slug = await rootSlugOf(db, user.id, pageId);
     if (!slug) return null;
-    const { rows } = await db.query<{ background_url: string | null }>("select background_url from pages where id = $1 or parent_id = $1", [pageId]);
-    images.push(...rows.map((r) => r.background_url));
+    const { rows } = await db.query<{ background_url: string | null; profile_url: string | null }>(
+      "select background_url, profile_url from pages where id = $1 or parent_id = $1", [pageId]);
+    images.push(...rows.flatMap((r) => [r.background_url, r.profile_url]));
     await db.query("delete from pages where id = $1 and owner_id = $2", [pageId, user.id]);
     return slug;
   });
   if (!rootSlug) return;
-  for (const url of images) await removeStoredBackground(user.id, url);
+  for (const url of images) await removeStoredImage(user.id, url);
   updateTag(pageTag(rootSlug));
   redirect("/dashboard");
 }
 
-const manualLink = z.object({ label: z.string().trim().min(1).max(80), url: z.string().max(2048) });
+const manualLink = z.object({
+  label: z.string().trim().min(1).max(80),
+  url: z.string().max(2048),
+  platform: z.enum(PLATFORMS).or(z.literal("auto")).default("auto"),
+});
 const editorError = (pageId: string, msg: string) => `/dashboard/pages/${pageId}?error=${encodeURIComponent(msg)}`;
 
 export async function addLink(pageId: string, formData: FormData): Promise<void> {
   const { user } = await requireUser();
   if (!uuid.safeParse(pageId).success) return;
-  const parsed = manualLink.safeParse({ label: formData.get("label"), url: formData.get("url") });
+  const parsed = manualLink.safeParse({ label: formData.get("label"), url: formData.get("url"), platform: formData.get("platform") || "auto" });
   const url = parsed.success ? normalizeUrl(parsed.data.url) : null;
   if (!parsed.success || !url) redirect(editorError(pageId, "Enter a valid https:// link and a label."));
 
@@ -201,7 +209,7 @@ export async function addLink(pageId: string, formData: FormData): Promise<void>
       await db.query(
         `insert into links (page_id, label, url, platform, source, position)
          values ($1, $2, $3, $4, 'manual', (select count(*) from links where page_id = $1))`,
-        [pageId, parsed.data.label, url, detectPlatform(url)]);
+        [pageId, parsed.data.label, url, parsed.data.platform === "auto" ? detectPlatform(url) : parsed.data.platform]);
       return slug;
     });
   } catch (e) {
@@ -259,7 +267,7 @@ export async function moveLink(linkId: string, direction: "up" | "down"): Promis
   });
 }
 
-export async function setBackground(pageId: string, formData: FormData): Promise<Result> {
+async function setImage(pageId: string, column: ImageColumn, formData: FormData): Promise<Result> {
   const { user } = await requireUser();
   if (!uuid.safeParse(pageId).success) return { ok: false, error: "Page not found." };
   const file = formData.get("file");
@@ -268,33 +276,46 @@ export async function setBackground(pageId: string, formData: FormData): Promise
   const rootSlug = await asUser(user.id, (db) => rootSlugOf(db, user.id, pageId));
   if (!rootSlug) return { ok: false, error: "Page not found." };
 
-  const stored = await storeBackground(user.id, pageId, new Uint8Array(await file.arrayBuffer()));
+  const stored = await storeImage(user.id, pageId, new Uint8Array(await file.arrayBuffer()));
   if ("error" in stored) return { ok: false, error: stored.error };
 
   let before: string | null | undefined;
   try {
-    before = await swapBackground(user.id, pageId, stored.url);
+    before = await swapImage(user.id, pageId, column, stored.url);
   } catch (e) {
-    console.error("background save failed", message(e));
+    console.error("image save failed", message(e));
   }
   if (before === undefined) {
-    await removeStoredBackground(user.id, stored.url);
+    await removeStoredImage(user.id, stored.url);
     return { ok: false, error: "Could not save the image." };
   }
-  await removeStoredBackground(user.id, before);
+  await removeStoredImage(user.id, before);
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
   return { ok: true };
 }
 
-export async function removeBackground(pageId: string): Promise<void> {
+async function removeImage(pageId: string, column: ImageColumn): Promise<void> {
   const { user } = await requireUser();
   if (!uuid.safeParse(pageId).success) return;
   const rootSlug = await asUser(user.id, (db) => rootSlugOf(db, user.id, pageId));
   if (!rootSlug) return;
-  await removeStoredBackground(user.id, await swapBackground(user.id, pageId, null));
+  await removeStoredImage(user.id, await swapImage(user.id, pageId, column, null));
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
+}
+
+export async function setBackground(pageId: string, formData: FormData): Promise<Result> {
+  return setImage(pageId, "background_url", formData);
+}
+export async function removeBackground(pageId: string): Promise<void> {
+  await removeImage(pageId, "background_url");
+}
+export async function setProfileImage(pageId: string, formData: FormData): Promise<Result> {
+  return setImage(pageId, "profile_url", formData);
+}
+export async function removeProfileImage(pageId: string): Promise<void> {
+  await removeImage(pageId, "profile_url");
 }
 
 /** Highlights one link on the page (big button on top). Selecting it again removes the highlight. */

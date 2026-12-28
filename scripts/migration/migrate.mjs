@@ -27,7 +27,8 @@ const target = new pg.Client({ connectionString: need("TARGET_DATABASE_URL") });
 const supabaseUrl = need("SUPABASE_URL").replace(/\/$/, "");
 const OLD_PREFIX = `${supabaseUrl}/storage/v1/object/public/page-images/`;
 
-const PAGE_COLS = ["id", "owner_id", "parent_id", "slug", "title", "bio", "artwork_url", "mbid", "published", "created_at", "updated_at", "background_url"];
+const PAGE_COLS = ["id", "owner_id", "parent_id", "slug", "title", "bio", "artwork_url", "mbid", "published", "created_at", "updated_at", "background_url", "profile_url"];
+const IMAGE_COLS = ["background_url", "profile_url"];
 const LINK_COLS = ["id", "page_id", "label", "url", "platform", "position", "source", "hidden", "created_at", "featured"];
 const CLICK_COLS = ["id", "link_id", "page_id", "ts", "country", "referrer_host", "device"];
 
@@ -74,6 +75,7 @@ try {
   for (const c of [source, target]) await c.query("set timezone = 'UTC'; set datestyle = 'ISO'");
   await source.query("begin transaction isolation level repeatable read read only");
   await target.query(verifyOnly ? "begin transaction isolation level repeatable read read only" : "begin");
+  await assertSchemaCovered();
   if (!verifyOnly) await copy();
   await verify();
   if (verifyOnly) await verifyImages();
@@ -86,6 +88,15 @@ try {
 } finally {
   await source.end();
   await target.end();
+}
+
+/** Fails if Supabase has a table or column this script does not copy (that is how data gets silently left behind). */
+async function assertSchemaCovered() {
+  const known = { pages: PAGE_COLS, links: LINK_COLS, clicks: CLICK_COLS };
+  const { rows } = await source.query(
+    "select table_name as t, column_name as c from information_schema.columns where table_schema = 'public'");
+  const unknown = rows.filter((r) => !known[r.t]?.includes(r.c)).map((r) => `${r.t}.${r.c}`);
+  if (unknown.length) throw new Error(`Supabase has data this script does not copy: ${unknown.join(", ")}`);
 }
 
 async function copy() {
@@ -106,7 +117,7 @@ async function copy() {
   const pages = await read(source, "public.pages", PAGE_COLS, "parent_id is not null, created_at");
   let images = 0;
   for (const p of pages) {
-    if (p.background_url) { p.background_url = await moveImage(p.background_url); images++; }
+    for (const col of IMAGE_COLS) if (p[col]) { p[col] = await moveImage(p[col]); images++; }
     await insert("pages", PAGE_COLS, [p]);
   }
   const links = await read(source, "public.links", LINK_COLS);
@@ -122,7 +133,7 @@ async function verify() {
     ["users",
       "select id, lower(email), email_confirmed_at is not null, created_at from auth.users where email is not null and deleted_at is null",
       'select id, email, "emailVerified", "createdAt" from "user"'],
-    ...[["pages", PAGE_COLS.filter((c) => c !== "background_url")], ["links", LINK_COLS], ["clicks", CLICK_COLS]]
+    ...[["pages", PAGE_COLS.filter((c) => !IMAGE_COLS.includes(c))], ["links", LINK_COLS], ["clicks", CLICK_COLS]]
       .map(([t, cols]) => [t, `select ${cols.join(", ")} from public.${t}`, `select ${cols.join(", ")} from public.${t}`]),
   ];
   for (const [name, from, to] of checks) {
@@ -132,23 +143,29 @@ async function verify() {
   }
 }
 
-/** Every Supabase background must be in Neon under the new URL, and download from Blob byte for byte. */
+/** Every Supabase image must be in Neon under its new URL, and download from Blob byte for byte. */
 async function verifyImages() {
-  const q = "select id::text, background_url from public.pages where background_url is not null order by id";
-  const { rows: before } = await source.query(q);
-  const after = new Map((await target.query(q)).rows.map((r) => [r.id, r.background_url]));
-  if (after.size !== before.length) throw new Error(`background images: source ${before.length}, target ${after.size}`);
-  for (const p of before) {
-    const url = after.get(p.id);
-    if (url !== `https://${need("BLOB_PUBLIC_HOST")}/page-images/${p.background_url.slice(OLD_PREFIX.length)}`) {
-      throw new Error("a page has an unexpected image URL in Neon");
+  const q = `select id::text, ${IMAGE_COLS.join(", ")} from public.pages order by id`;
+  const after = new Map((await target.query(q)).rows.map((r) => [r.id, r]));
+  let n = 0;
+  for (const p of (await source.query(q)).rows) {
+    for (const col of IMAGE_COLS) {
+      const url = after.get(p.id)?.[col] ?? null;
+      if (!p[col]) {
+        if (url) throw new Error(`Neon has a ${col} that Supabase does not`);
+        continue;
+      }
+      if (url !== `https://${need("BLOB_PUBLIC_HOST")}/page-images/${p[col].slice(OLD_PREFIX.length)}`) {
+        throw new Error(`a page has an unexpected ${col} in Neon`);
+      }
+      const [a, b] = await Promise.all([p[col], url].map(async (u) => {
+        const res = await fetch(u);
+        if (!res.ok) throw new Error(`an image does not download (HTTP ${res.status})`);
+        return Buffer.from(await res.arrayBuffer());
+      }));
+      if (!a.equals(b)) throw new Error("an image differs from the original");
+      n++;
     }
-    const [a, b] = await Promise.all([p.background_url, url].map(async (u) => {
-      const res = await fetch(u);
-      if (!res.ok) throw new Error(`an image does not download (HTTP ${res.status})`);
-      return Buffer.from(await res.arrayBuffer());
-    }));
-    if (!a.equals(b)) throw new Error("an image differs from the original");
   }
-  console.log(`verified background images: ${before.length} readable and identical`);
+  console.log(`verified images: ${n} readable and identical`);
 }

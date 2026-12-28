@@ -12,6 +12,7 @@ export interface PublicPage {
   bio: string | null;
   artworkUrl: string | null;
   backgroundUrl: string | null;
+  profileUrl: string | null;
   isRelease: boolean;
   links: PublicLink[];
   releases: PublicRelease[];
@@ -19,7 +20,7 @@ export interface PublicPage {
 
 export const pageTag = (rootSlug: string) => `page:${rootSlug}`;
 
-interface PageRow { id: string; slug: string; title: string; bio: string | null; artwork_url: string | null; background_url: string | null }
+interface PageRow { id: string; slug: string; title: string; bio: string | null; artwork_url: string | null; background_url: string | null; profile_url: string | null }
 
 /**
  * Published page (and its visible links) as the anonymous role; RLS guarantees drafts and hidden
@@ -32,7 +33,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
   cacheTag(pageTag(rootSlug));
 
   return asAnon(async (db) => {
-    const cols = "id, slug, title, bio, artwork_url, background_url";
+    const cols = "id, slug, title, bio, artwork_url, background_url, profile_url";
     const { rows: [root] } = await db.query<PageRow>(`select ${cols} from pages where slug = $1 and parent_id is null`, [rootSlug]);
     if (!root) return null;
 
@@ -61,6 +62,7 @@ export async function getPublicPage(rootSlug: string, releaseSlug: string | null
       bio: page.bio,
       artworkUrl: page.artwork_url,
       backgroundUrl: page.background_url,
+      profileUrl: page.profile_url,
       isRelease: Boolean(releaseSlug),
       links,
       releases,

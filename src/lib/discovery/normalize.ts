@@ -78,6 +78,7 @@ export function detectPlatform(url: string, relType?: string): Platform {
   if (hostMatches(host, "twitter.com") || hostMatches(host, "x.com")) return "x";
   if (hostMatches(host, "threads.net") || hostMatches(host, "threads.com")) return "threads";
   if (hostMatches(host, "patreon.com")) return "patreon";
+  if (hostMatches(host, "elasticstage.com")) return "elastic_stage";
   if (relType === "bandcamp") return "bandcamp"; // custom Bandcamp domains
   if (relType === "official homepage") return "website";
   return "other";

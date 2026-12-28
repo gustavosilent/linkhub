@@ -62,7 +62,7 @@ Moving an existing Supabase installation: see `scripts/migration/README.md`.
 ## Moderation and limits
 
 - `/admin`: users, pages, links, click counts and today's email use. It can remove or restore a page or link and suspend a user. It cannot edit content or sign in as anyone.
-- At most 90 sign-in emails a day, 29 of them to addresses without an account (`src/lib/mail-quota.ts`). The sign-in page then shows a countdown to 00:00 UTC, when Resend's free daily quota resets.
+- Sign-in emails are capped at 90% of Resend's free plan: 90 a day and 2,700 a month (`src/lib/mail-quota.ts`). The sign-in page then shows a countdown to the reset.
 - `/privacy` describes what is stored. Update it whenever that changes, and have it reviewed before opening to the public.
 
 ## Pending before public launch

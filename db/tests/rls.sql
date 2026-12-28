@@ -72,6 +72,7 @@ select pg_temp.fails('background_url on a foreign host rejected', $$update publi
 select pg_temp.fails('background_url javascript: rejected', $$update public.pages set background_url='javascript:alert(1)' where slug='alice'$$);
 update public.pages set background_url='https://abc123.public.blob.vercel-storage.com/page-images/00000000-0000-0000-0000-00000000000a/bg-1.jpg' where slug='alice';
 select pg_temp.expect('valid blob background_url accepted', (select background_url is not null from public.pages where slug='alice'));
+select pg_temp.fails('profile_url on a foreign host rejected', $$update public.pages set profile_url='https://evil.example/a.png' where slug='alice'$$);
 update public.links set featured = true where id = '20000000-0000-0000-0000-000000000001';
 select pg_temp.fails('second featured link on the same page rejected', $$update public.links set featured = true where id = '20000000-0000-0000-0000-000000000002'$$);
 -- ── owner B ──

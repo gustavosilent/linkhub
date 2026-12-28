@@ -48,10 +48,10 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
   const quota = await quotaState();
   return (
     <form action={signInWithEmail} className="flex flex-col gap-3">
-      {(quota.allFull || quota.signupsFull) && (
+      {(quota.monthFull || quota.allFull || quota.signupsFull) && (
         <div role="status" className="flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-semibold">{quota.allFull ? "Today's sign-in emails are used up." : "New sign-ups are full for today."}</p>
-          {!quota.allFull && <p>If you already have an account, you can still sign in.</p>}
+          <p className="font-semibold">{quota.monthFull ? "This month's sign-in emails are used up." : quota.allFull ? "Today's sign-in emails are used up." : "New sign-ups are full for today."}</p>
+          {!quota.monthFull && !quota.allFull && <p>If you already have an account, you can still sign in.</p>}
           <QuotaCountdown resetsAt={quota.resetsAt} />
         </div>
       )}

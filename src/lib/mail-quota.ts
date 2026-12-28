@@ -1,11 +1,16 @@
 import "server-only";
 import { getPool } from "@/lib/db";
-import { nextQuotaReset } from "@/lib/quota-time";
+import { nextMonthStart, nextQuotaReset } from "@/lib/quota-time";
 
-// Resend free plan: 100 emails per UTC day and 3,000 per month. 90 a day keeps headroom under both (31 x 90 = 2,790).
+// 90% of Resend's free plan: 100 emails per UTC day and 3,000 per month.
 export const DAILY_MAIL_LIMIT = 90;
-/** Share of it that unknown addresses may use, so strangers cannot lock existing owners out. */
-export const DAILY_SIGNUP_LIMIT = 29;
+export const MONTHLY_MAIL_LIMIT = 2700;
+/** Unknown addresses may use the whole day. Lower this to keep a share reserved for existing owners. */
+export const DAILY_SIGNUP_LIMIT = DAILY_MAIL_LIMIT;
+
+// Resend does not document when the free monthly quota resets, so we count calendar months (UTC).
+const MONTH_TOTAL = `(select coalesce(sum(total), 0) from mail_usage
+  where day >= date_trunc('month', now() at time zone 'utc')::date)`;
 
 export class MailQuotaError extends Error {
   constructor(readonly scope: "daily" | "monthly" = "daily") {
@@ -16,12 +21,15 @@ export class MailQuotaError extends Error {
 
 /** Whether today's budget is used up, for the notice on the sign-in page. Global: says nothing about any address. */
 export async function quotaState() {
-  const { rows: [r] } = await getPool().query<{ total: number; signups: number }>(
-    "select total, signups from mail_usage where day = (now() at time zone 'utc')::date");
+  const { rows: [r] } = await getPool().query<{ total: number; signups: number; month: number }>(
+    `select coalesce(max(total), 0)::int as total, coalesce(max(signups), 0)::int as signups, ${MONTH_TOTAL}::int as month
+       from mail_usage where day = (now() at time zone 'utc')::date`);
+  const monthFull = (r?.month ?? 0) >= MONTHLY_MAIL_LIMIT;
   return {
+    monthFull,
     allFull: (r?.total ?? 0) >= DAILY_MAIL_LIMIT,
     signupsFull: (r?.signups ?? 0) >= DAILY_SIGNUP_LIMIT,
-    resetsAt: nextQuotaReset(Date.now()),
+    resetsAt: monthFull ? nextMonthStart(Date.now()) : nextQuotaReset(Date.now()),
   };
 }
 
@@ -34,6 +42,8 @@ export async function markDayFull(): Promise<void> {
 export async function takeMailSlot(email: string): Promise<void> {
   const pool = getPool();
   const known = (await pool.query('select 1 from "user" where email = $1', [email])).rows.length > 0;
+  const { rows: [month] } = await pool.query<{ n: number }>(`select ${MONTH_TOTAL}::int as n`);
+  if (month.n >= MONTHLY_MAIL_LIMIT) throw new MailQuotaError("monthly");
   const { rows } = await pool.query(
     `insert into mail_usage as m (day, total, signups) values ((now() at time zone 'utc')::date, 1, $1)
      on conflict (day) do update set total = m.total + 1, signups = m.signups + $1

@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
-import { BackgroundUploader } from "@/components/BackgroundUploader";
+import { ImageUploader } from "@/components/ImageUploader";
 import { PlatformIcon } from "@/components/PlatformIcon";
+import { PLATFORMS, PLATFORM_LABELS } from "@/lib/discovery/types";
 import { addLink, deleteLink, deletePage, moveLink, toggleFeatured, toggleLinkHidden, updatePage } from "../../actions";
 
 export const metadata = { title: "Edit page · LinkHub" };
@@ -17,8 +18,8 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
   const { user } = await requireUser();
 
   const data = await asUser(user.id, async (db) => {
-    const { rows: [page] } = await db.query<{ id: string; slug: string; title: string; bio: string | null; published: boolean; parent_id: string | null; background_url: string | null; removed: boolean }>(
-      "select id, slug, title, bio, published, parent_id, background_url, removed_at is not null as removed from pages where id = $1 and owner_id = $2", [id, user.id]);
+    const { rows: [page] } = await db.query<{ id: string; slug: string; title: string; bio: string | null; published: boolean; parent_id: string | null; background_url: string | null; profile_url: string | null; removed: boolean }>(
+      "select id, slug, title, bio, published, parent_id, background_url, profile_url, removed_at is not null as removed from pages where id = $1 and owner_id = $2", [id, user.id]);
     if (!page) return null;
     const { rows: links } = await db.query<{ id: string; label: string; url: string; hidden: boolean; source: string; platform: string; featured: boolean; removed: boolean }>(
       "select id, label, url, hidden, source, platform, featured, removed_at is not null as removed from links where page_id = $1 order by position, created_at", [id]);
@@ -60,8 +61,14 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
       </form>
 
       <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Profile picture</h2>
+        <p className="text-sm text-zinc-500">Square image shown above the name on your public page.</p>
+        <ImageUploader kind="profile" pageId={id} current={page.profile_url} />
+      </section>
+
+      <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Background image</h2>
-        <BackgroundUploader pageId={id} current={page.background_url} />
+        <ImageUploader kind="background" pageId={id} current={page.background_url} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -88,6 +95,10 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
         <form action={addLink.bind(null, id)} className="flex flex-wrap gap-2">
           <input name="label" placeholder="Label" required maxLength={80} className="w-40 rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
           <input name="url" type="url" placeholder="https://…" required maxLength={2048} className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
+          <select name="platform" defaultValue="auto" aria-label="Link type" className="rounded-lg border border-zinc-300 px-2 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <option value="auto">Auto-detect type</option>
+            {PLATFORMS.map((p) => <option key={p} value={p}>{PLATFORM_LABELS[p]}</option>)}
+          </select>
           <button className="rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">Add link</button>
         </form>
       </section>

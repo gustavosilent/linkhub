@@ -4,7 +4,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { isAdmin } from "@/lib/admin";
 import { MIN_ADMIN_PASSWORD, usablePassword } from "@/lib/admin-token";
 import { asAdmin } from "@/lib/db";
-import { DAILY_MAIL_LIMIT, DAILY_SIGNUP_LIMIT } from "@/lib/mail-quota";
+import { DAILY_MAIL_LIMIT, MONTHLY_MAIL_LIMIT } from "@/lib/mail-quota";
 import { adminSignIn, adminSignOut, setRemoved, setSuspended } from "./actions";
 
 export const metadata: Metadata = { title: "Admin · LinkHub", robots: { index: false, follow: false } };
@@ -51,8 +51,11 @@ async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["sear
       `select l.id, l.page_id, l.label, l.url, l.hidden, l.removed_at is not null as removed,
               (select count(*)::int from clicks c where c.link_id = l.id) as clicks
          from links l order by l.position, l.created_at limit 5000`)).rows,
-    mail: (await db.query<{ total: number; signups: number }>(
-      "select total, signups from mail_usage where day = (now() at time zone 'utc')::date")).rows[0] ?? { total: 0, signups: 0 },
+    mail: (await db.query<{ total: number; signups: number; month: number }>(
+      `select coalesce(sum(total) filter (where day = (now() at time zone 'utc')::date), 0)::int as total,
+              coalesce(sum(signups) filter (where day = (now() at time zone 'utc')::date), 0)::int as signups,
+              coalesce(sum(total), 0)::int as month
+         from mail_usage where day >= date_trunc('month', now() at time zone 'utc')::date`)).rows[0],
   }));
 
   return (
@@ -62,7 +65,7 @@ async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["sear
         <form action={adminSignOut}><button className={btn}>Sign out</button></form>
       </div>
       <p className="text-sm">
-        Emails today: <strong>{mail.total} / {DAILY_MAIL_LIMIT}</strong> (new sign-ups {mail.signups} / {DAILY_SIGNUP_LIMIT}) ·{" "}
+        Emails today: <strong>{mail.total} / {DAILY_MAIL_LIMIT}</strong> ({mail.signups} to new addresses) · this month {mail.month} / {MONTHLY_MAIL_LIMIT} ·{" "}
         {users.length} users · {pages.length} pages · {links.length} links · {pages.reduce((n, p) => n + p.clicks, 0)} clicks
       </p>
 
