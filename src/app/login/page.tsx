@@ -10,7 +10,7 @@ import { emailCodeLogin } from "@/lib/env";
 import { quotaState } from "@/lib/mail-quota";
 import { signInWithEmail, verifyEmailCode } from "./actions";
 
-export const metadata = { title: "SIGN IN — LINKHUB" };
+export const metadata = { title: "Sign in" };
 
 async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const sp = await searchParams;
@@ -109,7 +109,10 @@ async function LoginForm({ searchParams }: { searchParams: PageProps<"/login">["
           required
           maxLength={254}
           autoComplete="email"
-          placeholder="YOU@DOMAIN.COM"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="you@domain.com"
           className="input py-3"
         />
       </label>

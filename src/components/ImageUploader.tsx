@@ -33,8 +33,8 @@ export async function prepare(file: File, square: boolean): Promise<Blob> {
 }
 
 const COPY = {
-  background: { id: "bg-file", alt: "Current banner", empty: "No banner yet (a colour gradient is used)", hint: "JPG, PNG or WebP · landscape works best" },
-  profile: { id: "profile-file", alt: "Current profile picture", empty: "No picture", hint: "JPG, PNG or WebP · cropped to a square from the centre" },
+  background: { id: "bg-file", alt: "Current banner", empty: "NO BANNER · SOLID BLACK HEADER", hint: "OPTIONAL · JPG, PNG OR WEBP · LANDSCAPE" },
+  profile: { id: "profile-file", alt: "Current profile picture", empty: "NO PICTURE · OPTIONAL", hint: "OPTIONAL · JPG, PNG OR WEBP · SQUARE" },
 } as const;
 
 export function ImageUploader({ pageId, current, kind }: { pageId: string; current: string | null; kind: "background" | "profile" }) {
@@ -80,6 +80,7 @@ export function ImageUploader({ pageId, current, kind }: { pageId: string; curre
           </button>
         )}
       </div>
+      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-dim)]">{copy.hint}</p>
       {error && <p role="alert" className="font-mono text-xs text-[#FF2A1F]">{error}</p>}
     </div>
   );

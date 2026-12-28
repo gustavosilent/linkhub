@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
 import { siteUrl } from "@/lib/env";
 
-export const metadata = { title: "NEW — LINKHUB" };
+export const metadata = { title: "New" };
 
 export default async function NewPage({ searchParams }: PageProps<"/dashboard/new">) {
   const sp = await searchParams;

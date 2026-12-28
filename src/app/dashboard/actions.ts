@@ -10,6 +10,7 @@ import { safeFetchBuffer } from "@/lib/discovery/ssrf";
 import { asUser, type Db } from "@/lib/db";
 import { isImportableImageHost, MAX_IMAGE_BYTES, sniffImage } from "@/lib/image";
 import { pageTag } from "@/lib/public-pages";
+import { cleanPastedUrl } from "@/lib/paste";
 import { groupBySection } from "@/lib/sections";
 import { childSlugSchema, rootSlugSchema } from "@/lib/slug";
 import { putPageImage, removePageImage } from "@/lib/storage";
@@ -214,7 +215,8 @@ function readLinkForm(formData: FormData) {
     label: formData.get("label") ?? "", url: formData.get("url"), platform: formData.get("platform") || "auto", section: formData.get("section") ?? "",
   });
   if (!parsed.success) return null;
-  const { url: raw, platform: chosen, section } = parsed.data;
+  const { url: rawInput, platform: chosen, section } = parsed.data;
+  const raw = cleanPastedUrl(rawInput);
   const url = normalizeUrl(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
   if (!url) return null;
   const platform = chosen === "auto" ? detectPlatform(url) : chosen;

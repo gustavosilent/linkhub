@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
 
-export const metadata: Metadata = { title: "PRIVACY — LINKHUB" };
+export const metadata: Metadata = { title: "Privacy & Rules" };
 
 const UPDATED = "28 DECEMBER 2026";
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
+import { siteUrl } from "@/lib/env";
 
 const INDEX = [
   { num: "01", title: "EMAIL LOGIN", text: "Existing hub loads automatically. New users claim a URL." },
@@ -9,9 +10,31 @@ const INDEX = [
   { num: "04", title: "ANALYTICS", text: "Daily clicks by link. Zero cookies." },
 ];
 
+function AppStructuredData() {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "LinkHub",
+    applicationCategory: "WebApplication",
+    operatingSystem: "Any",
+    url: siteUrl(),
+    description:
+      "One link to everything: projects, websites, music, social profiles, communities, shops, videos, and photo galleries.",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
+    />
+  );
+}
+
 export default function Home() {
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-[#080808] text-[#F4F2EE]">
+      <AppStructuredData />
+
       <header className="flex h-12 w-full items-center justify-between border-b border-[var(--line)] px-5 sm:px-8">
         <Logo context="ONE URL" />
         <nav className="flex items-center gap-5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em]">
@@ -27,19 +50,19 @@ export default function Home() {
       <main className="flex flex-1 flex-col justify-between">
         <section className="flex flex-1 flex-col justify-center px-5 py-16 sm:px-8 sm:py-20">
           <p className="kicker mb-6">
-            <span className="text-[#FF2A1F]">00</span> / PERSONAL &amp; PROJECT LINK HUB
+            <span className="text-[#FF2A1F]">00</span> / ONE URL FOR EVERYTHING
           </p>
 
-          <h1 className="poster text-[clamp(3.6rem,11vw,9.25rem)] leading-[0.84] tracking-[-0.05em]">
-            ALL YOUR
+          <h1 className="poster text-[clamp(3.1rem,10vw,8.75rem)] leading-[0.84] tracking-[-0.05em]">
+            ONE LINK
             <br />
-            LINKS<span className="text-[#FF2A1F]">.</span>
+            TO
             <br />
-            ONE URL<span className="text-[#FF2A1F]">.</span>
+            EVERYTHING<span className="text-[#FF2A1F]">.</span>
           </h1>
 
           <p className="mt-8 max-w-lg font-mono text-sm leading-relaxed text-[var(--ink-muted)]">
-            Projects, music, socials, photos. Email login. Zero tracking.
+            Projects, music, socials, shops, photos. Email login. Zero tracking.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-5">

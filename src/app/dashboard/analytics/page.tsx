@@ -2,7 +2,7 @@ import { PlatformIcon } from "@/components/PlatformIcon";
 import { requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
 
-export const metadata = { title: "CLICKS — LINKHUB" };
+export const metadata = { title: "Clicks" };
 
 interface Stat { page_id: string; link_id: string; day: string; clicks: number }
 interface DeviceRow { device: string; clicks: number }

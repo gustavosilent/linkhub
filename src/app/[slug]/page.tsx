@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublicPageView } from "@/components/PublicPageView";
 import { getPublicPage } from "@/lib/public-pages";
+import { hubDescription } from "@/lib/seo";
 
 // Request-time render (slugs are user-defined). The database read is cached in getPublicPage, so this is cheap.
 // Note: with Cache Components the response starts with HTTP 200, so unknown slugs render the not-found UI
@@ -12,14 +13,33 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
   const { slug } = await params;
   const page = await getPublicPage(slug.toLowerCase(), null);
   if (!page) return { title: "Not found", robots: { index: false } };
+  const description = hubDescription(page);
+  const image = page.backgroundUrl || page.profileUrl || page.artworkUrl || undefined;
+  const canonical = `/${page.rootSlug}`;
+  const fullTitle = `${page.title} — LinkHub`;
+
   return {
-    title: `${page.title} — LinkHub`,
-    description: page.bio ?? `${page.title} — links, projects and profiles on LinkHub.`,
-    openGraph: { title: page.title, description: page.bio ?? undefined, images: page.profileUrl || page.artworkUrl ? [page.profileUrl ?? page.artworkUrl!] : undefined },
+    title: page.title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "profile",
+      siteName: "LinkHub",
+      title: fullTitle,
+      description,
+      url: canonical,
+      ...(image ? { images: [image] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description,
+      ...(image ? { images: [image] } : {}),
+    },
   };
 }
 
-export default async function ArtistPage({ params }: PageProps<"/[slug]">) {
+export default async function HubPage({ params }: PageProps<"/[slug]">) {
   const { slug } = await params;
   const page = await getPublicPage(slug.toLowerCase(), null);
   if (!page) notFound();

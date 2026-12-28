@@ -17,7 +17,7 @@ import {
   toggleFeatured, toggleLinkHidden, togglePublished, updateLink, updatePage, updatePhoto,
 } from "../../actions";
 
-export const metadata = { title: "EDIT — LINKHUB" };
+export const metadata = { title: "Edit" };
 
 interface LinkRow {
   id: string;
@@ -117,12 +117,13 @@ function LinkItem({
         </div>
       </div>
 
-      <details key={`${l.label}|${l.url}|${l.platform}|${l.section}`} className="group mt-2.5 pl-[50px]">
+      <details key={`${l.label}|${l.url}|${l.platform}|${l.section}`} className="group mt-2.5 pl-0 sm:pl-[50px]">
         <summary className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] hover:text-[#F4F2EE]">
           EDIT / DELETE
         </summary>
         <div className="mt-4 border-t border-[var(--line)] pt-4">
           <LinkComposer
+            id={`edit-${l.id}`}
             action={updateLink.bind(null, l.id, pageId)}
             link={l}
             existingSections={existingSections}
@@ -256,7 +257,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
                 </span>
                 <span className="font-mono text-xs text-[var(--ink-muted)]">{publicPath}</span>
               </div>
-              <h1 className="poster mt-1 truncate text-4xl sm:text-5xl">{page.title}</h1>
+              <h1 className="poster mt-1 break-words text-4xl sm:text-5xl">{page.title}</h1>
             </div>
           </div>
 
@@ -314,6 +315,8 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
         <div id="add-link" className="frame scroll-mt-16 p-5 sm:p-6">
           <p className="kicker mb-4 text-[#F4F2EE]">+ ADD LINK</p>
           <LinkComposer
+            key={`add-${links.length}`}
+            id="add-link-form"
             action={addLink.bind(null, id)}
             existingSections={existingSections}
             submitLabel="ADD LINK +"
@@ -351,7 +354,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
                             defaultValue={g.name}
                             maxLength={40}
                             aria-label={`New name for ${g.name}`}
-                            className="input py-1.5 text-xs"
+                            className="input py-1.5 sm:text-xs"
                           />
                           <button className="btn btn-secondary btn-sm">SAVE</button>
                         </form>
@@ -425,7 +428,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
                 <img src={f.url} alt={f.caption ?? "Gallery photo"} loading="lazy" className="aspect-square w-full object-cover" />
                 {f.removed && <span className="border border-[#FF2A1F] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#FF2A1F]">REMOVED</span>}
                 <form action={updatePhoto.bind(null, id, f.id)} className="flex gap-1.5">
-                  <input name="caption" defaultValue={f.caption ?? ""} placeholder="CAPTION" maxLength={120} aria-label="Caption" className="input py-1.5 text-xs" />
+                  <input name="caption" defaultValue={f.caption ?? ""} placeholder="Caption" maxLength={120} aria-label="Caption" className="input py-1.5 sm:text-xs" />
                   <button className="btn btn-secondary btn-sm">SAVE</button>
                 </form>
                 <div className="flex items-center">

@@ -1,8 +1,7 @@
 # LinkHub
 
-Link-in-bio pages and smart links for musicians, with **automatic discovery** of public links.
-Search an artist or release → LinkHub looks up public links → you review, reorder and publish → clicks are counted
-(no cookies, no IP addresses stored).
+**One link to everything.** Public link hubs for projects, websites, music, social profiles, communities, shops, videos, and photo galleries — with optional automatic discovery of music streaming links.
+Create your hub → add links by category → share one clean URL → track privacy-first clicks (no cookies, no IP addresses stored).
 
 Next.js 16 (App Router, Cache Components) · Neon Postgres (RLS) · Better Auth · Vercel Blob · Resend · Vercel · GitHub Actions.
 

@@ -18,7 +18,7 @@ import { nextMonthStart, nextQuotaReset } from "@/lib/quota-time";
 import { adminSignIn, adminSignOut } from "./actions";
 
 export const metadata: Metadata = {
-  title: "ADMIN — LINKHUB",
+  title: "Admin",
   robots: { index: false, follow: false },
 };
 
