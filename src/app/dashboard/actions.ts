@@ -27,6 +27,7 @@ const createInput = z.object({
   parentId: z.uuid().nullable(),
   mbid: z.uuid().nullable(),
   title: z.string().trim().min(1).max(120),
+  bio: z.string().trim().max(500).nullish().transform((s) => s || null),
   slug: z.string(),
   artworkUrl: z.string().max(500).regex(ARTWORK_RE).nullable(),
   imageUrl: z.string().max(500).nullish(),
@@ -113,8 +114,8 @@ export async function createPage(raw: unknown): Promise<Result<{ id: string }>> 
         rootSlug = parent.slug;
       }
       const { rows: [page] } = await db.query<{ id: string }>(
-        "insert into pages (parent_id, slug, title, artwork_url, mbid) values ($1, $2, $3, $4, $5) returning id",
-        [input.parentId, slugParsed.data, input.title, input.artworkUrl, input.mbid]);
+        "insert into pages (parent_id, slug, title, bio, artwork_url, mbid) values ($1, $2, $3, $4, $5, $6) returning id",
+        [input.parentId, slugParsed.data, input.title, input.bio ?? null, input.artworkUrl, input.mbid]);
       for (const [position, l] of links.entries()) {
         await db.query(
           "insert into links (page_id, label, url, platform, source, position) values ($1, $2, $3, $4, $5, $6)",
@@ -166,6 +167,14 @@ export async function updatePage(pageId: string, formData: FormData): Promise<vo
   if (!rootSlug) return;
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
+  revalidatePath("/dashboard");
+}
+
+export async function togglePublished(pageId: string): Promise<void> {
+  await changePage(pageId, async (db) => {
+    await db.query("update pages set published = not published where id = $1", [pageId]);
+  });
+  revalidatePath("/dashboard");
 }
 
 export async function deletePage(pageId: string): Promise<void> {
@@ -238,6 +247,7 @@ export async function addLink(pageId: string, formData: FormData): Promise<void>
   if (!rootSlug) return;
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
+  revalidatePath("/dashboard");
 }
 
 /** Changes a link in place, so its click history and position are kept. */
@@ -264,6 +274,7 @@ async function changePage(pageId: string, change: (db: Db) => Promise<void>): Pr
   if (!rootSlug) return;
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
+  revalidatePath("/dashboard");
 }
 
 const orderedLinks = async (db: Db, pageId: string) =>
@@ -378,6 +389,7 @@ async function removeImage(pageId: string, column: ImageColumn): Promise<void> {
   await removeStoredImage(user.id, await swapImage(user.id, pageId, column, null));
   updateTag(pageTag(rootSlug));
   revalidatePath(`/dashboard/pages/${pageId}`);
+  revalidatePath("/dashboard");
 }
 
 export async function setBackground(pageId: string, formData: FormData): Promise<Result> {

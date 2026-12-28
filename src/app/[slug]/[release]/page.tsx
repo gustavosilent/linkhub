@@ -14,8 +14,8 @@ export async function generateMetadata({ params }: PageProps<"/[slug]/[release]"
   if (!page) return { title: "Not found", robots: { index: false } };
   return {
     title: `${page.title} · ${page.rootTitle}`,
-    description: `Listen to ${page.title} by ${page.rootTitle}.`,
-    openGraph: { title: `${page.title} · ${page.rootTitle}`, images: page.artworkUrl ? [page.artworkUrl] : undefined },
+    description: page.bio ?? `${page.title} by ${page.rootTitle} — links and details on LinkHub.`,
+    openGraph: { title: `${page.title} · ${page.rootTitle}`, images: page.profileUrl || page.artworkUrl ? [page.profileUrl ?? page.artworkUrl!] : undefined },
   };
 }
 
