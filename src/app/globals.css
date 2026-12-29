@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inconsolata), ui-monospace, SFMono-Regular, monospace;
   --font-sans: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
@@ -38,16 +38,25 @@
 
 @layer components {
   .poster {
-    @apply font-display font-black uppercase leading-[0.88] tracking-[-0.045em] text-[var(--ink)];
+    @apply font-display font-black uppercase leading-[0.81] tracking-[-0.055em] text-[var(--ink)];
+    font-stretch: 80%;
+    font-variation-settings: "wght" 900, "wdth" 80;
   }
   .heading {
-    @apply font-display font-extrabold uppercase leading-[0.95] tracking-[-0.03em] text-[var(--ink)];
+    @apply font-display font-black uppercase leading-[0.9] tracking-[-0.04em] text-[var(--ink)];
+    font-stretch: 82%;
+    font-variation-settings: "wght" 900, "wdth" 82;
+  }
+  .display-num {
+    @apply font-display font-black uppercase tabular-nums leading-[0.95] tracking-[-0.03em] text-[var(--ink)];
+    font-stretch: 82%;
+    font-variation-settings: "wght" 900, "wdth" 82;
   }
   .kicker {
-    @apply font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--ink-muted)];
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--ink-muted)];
   }
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-none px-4 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] transition duration-150 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--red)] disabled:cursor-default disabled:opacity-40;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-none px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.14em] transition duration-150 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--red)] disabled:cursor-default disabled:opacity-40;
   }
   .btn-sm {
     @apply px-3 py-1.5 text-[11px];
@@ -71,7 +80,7 @@
     @apply w-full rounded-none border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 font-mono text-base font-normal normal-case tracking-normal text-[var(--ink)] placeholder:text-[var(--ink-dim)] outline-none transition focus:border-[var(--ink)] sm:text-sm;
   }
   .label {
-    @apply flex flex-col gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)];
+    @apply flex flex-col gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)];
   }
   .frame {
     @apply rounded-none border border-[var(--line)] bg-[var(--surface)];
@@ -80,7 +89,7 @@
     @apply rounded-none border border-[var(--line)] bg-[var(--surface)];
   }
   .tag {
-    @apply inline-flex items-center gap-1.5 rounded-none border border-[var(--line)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)];
+    @apply inline-flex items-center gap-1.5 rounded-none border border-[var(--line)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)];
   }
   .muted {
     @apply font-mono text-xs text-[var(--ink-muted)];

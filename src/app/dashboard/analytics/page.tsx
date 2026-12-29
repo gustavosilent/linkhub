@@ -80,7 +80,7 @@ export default async function Analytics() {
             <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
               <span className="text-[#FF2A1F]">{num}</span> / {label}
             </dt>
-            <dd className="mt-2 font-display text-4xl font-black uppercase tabular-nums text-[#F4F2EE]">
+            <dd className="display-num mt-2 text-4xl">
               {val}
             </dd>
           </div>

@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, JetBrains_Mono } from "next/font/google";
+import { Inconsolata, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const archivo = Archivo({
-  variable: "--font-archivo",
-  subsets: ["latin"],
-  weight: ["600", "700", "800", "900"],
+const inconsolata = Inconsolata({
+  variable: "--font-inconsolata",
+  subsets: ["latin", "latin-ext"],
+  weight: "variable",
+  axes: ["wdth"],
+  display: "swap",
 });
 
 const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  subsets: ["latin", "latin-ext"],
+  weight: "variable",
+  display: "swap",
 });
 
 const DEFAULT_TITLE = "LinkHub — Everything you do, one link";
@@ -56,7 +59,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} ${jetbrains.variable} h-full antialiased`}>
+    <html lang="en" className={`${inconsolata.variable} ${jetbrains.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col overflow-x-clip bg-[#080808] font-mono text-[#F4F2EE] selection:bg-[#FF2A1F] selection:text-[#F4F2EE]">
         {children}
       </body>

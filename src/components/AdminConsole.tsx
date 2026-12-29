@@ -198,7 +198,7 @@ export function AdminConsole({
             <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
               <span className="text-[#FF2A1F]">{k.num}</span> / {k.label}
             </dt>
-            <dd className={`mt-2 font-display text-4xl font-black tabular-nums ${k.alert ? "text-[#FF2A1F]" : "text-[#F4F2EE]"}`}>
+            <dd className={`display-num mt-2 text-4xl ${k.alert ? "!text-[#FF2A1F]" : ""}`}>
               {k.val}
             </dd>
             <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-dim)]">{k.sub}</p>
@@ -361,7 +361,7 @@ export function AdminConsole({
               ].map(([l, v], i) => (
                 <div key={l} className={`p-3.5 ${i < 2 ? "border-b border-[var(--line)]" : ""} ${i % 2 === 0 ? "border-r border-[var(--line)]" : ""}`}>
                   <dt className="text-[10px] text-[var(--ink-muted)]">{l}</dt>
-                  <dd className="mt-1 font-display text-2xl font-black">{v}</dd>
+                  <dd className="display-num mt-1 text-2xl">{v}</dd>
                 </div>
               ))}
             </dl>

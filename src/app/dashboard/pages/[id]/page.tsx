@@ -244,7 +244,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
             ) : (
               <span
                 aria-hidden="true"
-                className="flex size-14 shrink-0 items-center justify-center border border-[var(--line-strong)] bg-[var(--surface-2)] font-display text-2xl font-black uppercase text-[#F4F2EE]"
+                className="display-num flex size-14 shrink-0 items-center justify-center border border-[var(--line-strong)] bg-[var(--surface-2)] text-2xl"
               >
                 {Array.from(page.title)[0]?.toUpperCase()}
               </span>
@@ -470,7 +470,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/das
                 <li key={r.id}>
                   <Link href={`/dashboard/pages/${r.id}`} className="flex items-center justify-between gap-4 py-3.5 transition hover:bg-[var(--surface)]">
                     <div className="min-w-0">
-                      <p className="truncate font-display text-lg font-extrabold uppercase">{r.title}</p>
+                      <p className="heading truncate text-lg">{r.title}</p>
                       <p className="truncate font-mono text-xs text-[var(--ink-muted)]">/{page.slug}/{r.slug}</p>
                     </div>
                     <span className="tag">{r.published ? "LIVE" : "DRAFT"}</span>

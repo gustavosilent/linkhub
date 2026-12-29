@@ -53,7 +53,7 @@ export default function Home() {
             <span className="text-[#FF2A1F]">00</span> / YOUR WORK, MUSIC, SOCIALS &amp; MORE
           </p>
 
-          <h1 className="poster text-[clamp(3.1rem,10vw,8.75rem)] leading-[0.84] tracking-[-0.05em]">
+          <h1 className="poster -ml-[0.04em] text-[clamp(3.4rem,11vw,9.5rem)]">
             EVERYTHING
             <br />
             YOU DO<span className="text-[#FF2A1F]">.</span>
