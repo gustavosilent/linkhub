@@ -40,7 +40,7 @@ export default async function Account({ searchParams }: PageProps<"/dashboard/ac
         ].map(([label, val], i) => (
           <div key={label} className={`bg-[var(--surface)] p-5 ${i < 2 ? "border-r border-[var(--line)]" : ""}`}>
             <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">{label}</dt>
-            <dd className="mt-2 font-display text-4xl font-black tabular-nums">{val}</dd>
+            <dd className="display-num mt-2 text-4xl">{val}</dd>
           </div>
         ))}
       </dl>

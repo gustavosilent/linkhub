@@ -130,7 +130,7 @@ export default async function Dashboard() {
             <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
               <span className="text-[#FF2A1F]">{num}</span> / {label}
             </dt>
-            <dd className="mt-2 font-display text-4xl font-black tabular-nums text-[#F4F2EE]">
+            <dd className="display-num mt-2 text-4xl">
               {value}
             </dd>
           </div>
@@ -168,7 +168,7 @@ export default async function Dashboard() {
                     ) : (
                       <span
                         aria-hidden="true"
-                        className="flex size-12 shrink-0 items-center justify-center border border-[var(--line-strong)] bg-[var(--surface-2)] font-display text-2xl font-black uppercase text-[#F4F2EE] sm:size-14"
+                        className="display-num flex size-12 shrink-0 items-center justify-center border border-[var(--line-strong)] bg-[var(--surface-2)] text-2xl sm:size-14"
                       >
                         {Array.from(p.title)[0]?.toUpperCase()}
                       </span>
@@ -178,7 +178,7 @@ export default async function Dashboard() {
                       <div className="flex flex-wrap items-center gap-3">
                         <Link
                           href={`/dashboard/pages/${p.id}`}
-                          className="font-display text-xl font-black uppercase tracking-[-0.02em] text-[#F4F2EE] transition hover:text-[#FF2A1F] sm:text-2xl"
+                          className="heading text-xl transition hover:text-[#FF2A1F] sm:text-2xl"
                         >
                           {p.title}
                         </Link>
@@ -246,7 +246,7 @@ export default async function Dashboard() {
                             ↳
                           </span>
                           <div className="min-w-0">
-                            <p className="font-display text-sm font-extrabold uppercase text-[#F4F2EE]">
+                            <p className="heading text-base">
                               {sub.title}
                             </p>
                             <p className="font-mono text-xs text-[var(--ink-muted)]">

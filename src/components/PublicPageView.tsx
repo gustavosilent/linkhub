@@ -120,7 +120,7 @@ export function PublicPageView({ page }: { page: PublicPage }) {
               ← {page.rootTitle}
             </Link>
           )}
-          <h1 className="poster w-full break-words text-[clamp(2.5rem,8vw,5rem)] leading-[0.88]">{page.title}</h1>
+          <h1 className="poster w-full break-words text-[clamp(2.5rem,8vw,5rem)] leading-[0.86]">{page.title}</h1>
           {page.bio && (
             <p className="max-w-lg whitespace-pre-line font-mono text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
               {page.bio}
@@ -143,7 +143,7 @@ export function PublicPageView({ page }: { page: PublicPage }) {
                 <span className="inline-block size-1.5 rounded-full bg-[#FF2A1F] group-hover:bg-[#F4F2EE]" aria-hidden="true" />
                 FEATURED · {platformName(featured.platform)}
               </span>
-              <span className="truncate font-display text-xl font-black uppercase tracking-[-0.02em]">
+              <span className="heading truncate text-xl text-current sm:text-2xl">
                 {featured.label}
               </span>
             </span>
@@ -200,7 +200,7 @@ export function PublicPageView({ page }: { page: PublicPage }) {
                     href={`/${page.slug}/${r.slug}`}
                     className="group flex items-center justify-between gap-4 py-3.5 transition hover:bg-[var(--surface-2)] sm:px-2"
                   >
-                    <span className="truncate font-display text-lg font-extrabold uppercase">{r.title}</span>
+                    <span className="heading truncate text-lg">{r.title}</span>
                     <span className="font-mono text-xs text-[var(--ink-muted)] transition group-hover:text-[#FF2A1F]">→</span>
                   </Link>
                 </li>
